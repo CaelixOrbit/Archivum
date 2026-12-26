@@ -11,6 +11,7 @@
 | [`save_knowledge`](#41-save_knowledge) | 新建知识或修改已有知识 |
 | [`save_record`](#42-save_record) | 新建或更新结构化记录 |
 | [`import_document`](#43-import_document) | 归档原始文件，可同时提交解析结果 |
+| [`update_document`](#44-update_document) | 更新文件解析正文及元数据 |
 
 ## 2. 通用约定
 
@@ -307,6 +308,53 @@
   "filename": "数据交换格式.pdf",
   "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91",
   "extracted_at": null
+}
+```
+
+### 4.4 update_document
+
+补交或更新已归档文件的解析正文及元数据。仅修改指定字段，未提供的字段保持原值。更新操作不会修改原始文件。
+
+#### 输入参数
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 已归档的文件 ID，不存在或已删除时返回 `not_found` |
+| `content` | string | 否 | 完整解析正文，须与 `content_format` 同时提供，省略时保留原解析结果 |
+| `content_format` | string | 否 | 解析正文格式，须与 `content` 同时提供，省略时保留原值 |
+| `extracted_at` | string | 否 | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间 |
+| `metadata` | object | 否 | 文件元数据，传入时整体替换，省略时保留原值 |
+
+至少提供解析正文（`content` + `content_format`）或 `metadata` 之一，否则返回 `invalid_argument`。
+
+#### 返回参数
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | string | 文件 ID |
+| `filename` | string | 原始文件名 |
+| `file_hash` | string | 原始文件的 SHA-256 哈希值 |
+| `extracted_at` | string 或 null | 解析完成时间，未提交过解析结果时为 `null` |
+
+#### 输入示例
+
+```json
+{
+  "id": "22222222-2222-4222-8222-222222222222",
+  "content": "JSON 支持嵌套结构，可以用数组组织多条记录。",
+  "content_format": "txt",
+  "extracted_at": "2026-12-26T10:03:00+08:00"
+}
+```
+
+#### 返回示例
+
+```json
+{
+  "id": "22222222-2222-4222-8222-222222222222",
+  "filename": "数据交换格式.pdf",
+  "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91",
+  "extracted_at": "2026-12-26T10:03:00+08:00"
 }
 ```
 

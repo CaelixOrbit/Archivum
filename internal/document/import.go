@@ -18,8 +18,8 @@ var (
 	ErrCleanup       = errors.New("文件登记失败，归档副本未能清理")
 )
 
-type Input struct {
-	ImportPath    string
+// Fields 是归档和更新时可提交的解析结果及元数据。
+type Fields struct {
 	Content       *string
 	ContentFormat *string
 	ExtractedAt   *time.Time
@@ -34,8 +34,8 @@ type Result struct {
 }
 
 // Import 复制本地原件并登记文件信息，每次调用都分配独立副本。
-func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot string, in Input) (result Result, err error) {
-	src, err := openSource(in.ImportPath)
+func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath string, in Fields) (result Result, err error) {
+	src, err := openSource(importPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrNotFound) {
 			return Result{}, ErrNotFound
@@ -68,7 +68,7 @@ func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot string, in Inpu
 		return Result{}, err
 	}
 	defer tx.Rollback(ctx)
-	name := filepath.Base(in.ImportPath)
+	name := filepath.Base(importPath)
 	err = tx.QueryRow(ctx, `
 		INSERT INTO documents (filename, file_type, storage_path, file_size, file_hash,
 		                       content, content_format, extracted_at, metadata)

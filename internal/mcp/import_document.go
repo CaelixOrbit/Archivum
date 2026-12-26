@@ -3,14 +3,10 @@ package mcp
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"os"
-	"strings"
 	"time"
 
 	"archivum/internal/document"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -44,77 +40,10 @@ func registerImportDocument(server *mcp.Server, pool *pgxpool.Pool, storageRoot 
 			"additionalProperties": false
 		}`),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		input, ok := parseImportDocument(req.Params.Arguments, time.Now())
-		if !ok {
+		path, fields, ok := parseDocumentFields(req.Params.Arguments, "import_path", time.Now())
+		if !ok || (fields.Content == nil && fields.ExtractedAt != nil) {
 			return toolError("invalid_argument", "请提供 import_path。解析正文和格式须一起提交，未解析时请省略正文、格式和解析时间"), nil
 		}
-		result, err := document.Import(ctx, pool, storageRoot, input)
-		if err != nil {
-			return importDocumentError(err), nil
-		}
-		data, err := json.Marshal(result)
-		if err != nil {
-			return toolError("internal_error", "无法编码文件归档结果"), nil
-		}
-		return &mcp.CallToolResult{
-			StructuredContent: json.RawMessage(data),
-			Content:           []mcp.Content{&mcp.TextContent{Text: string(data)}},
-		}, nil
+		return documentResult(document.Import(ctx, pool, storageRoot, path, fields))
 	})
-}
-
-func parseImportDocument(args json.RawMessage, received time.Time) (document.Input, bool) {
-	var fields map[string]json.RawMessage
-	var in document.Input
-	if err := json.Unmarshal(args, &fields); err != nil {
-		return in, false
-	}
-	text := map[string]any{
-		"import_path": &in.ImportPath, "content": &in.Content,
-		"content_format": &in.ContentFormat, "extracted_at": &in.ExtractedAt,
-	}
-	for name, raw := range fields {
-		if name == "metadata" {
-			if raw[0] != '{' {
-				return in, false
-			}
-			in.Metadata = raw
-			continue
-		}
-		dest, ok := text[name]
-		if !ok || raw[0] != '"' || json.Unmarshal(raw, dest) != nil {
-			return in, false
-		}
-	}
-	if in.ImportPath == "" || (in.Content == nil) != (in.ContentFormat == nil) {
-		return in, false
-	}
-	if in.Content == nil {
-		return in, in.ExtractedAt == nil
-	}
-	if in.ExtractedAt == nil {
-		in.ExtractedAt = &received
-	}
-	return in, true
-}
-
-func importDocumentError(err error) *mcp.CallToolResult {
-	switch {
-	case errors.Is(err, document.ErrForbidden), errors.Is(err, os.ErrPermission):
-		return toolError("forbidden", "文件路径不受支持或没有访问权限")
-	case errors.Is(err, document.ErrNotFound):
-		return toolError("not_found", "导入文件不存在")
-	case errors.Is(err, document.ErrCommitUnknown), errors.Is(err, document.ErrCleanup):
-		return toolError("internal_error", err.Error())
-	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		if strings.HasPrefix(pgErr.Code, "22") || strings.HasPrefix(pgErr.Code, "23") {
-			return toolError("invalid_argument", "文件字段类型或取值不符合要求")
-		}
-		if pgErr.Code == "42501" {
-			return toolError("forbidden", "没有归档文件的权限")
-		}
-	}
-	return toolError("internal_error", "文件归档失败")
 }

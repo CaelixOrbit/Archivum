@@ -26,7 +26,7 @@ func registerSaveKnowledge(server *mcp.Server, pool *pgxpool.Pool) {
 				"content": {"type": "string", "description": "完整正文，更新时整体替换原正文"},
 				"content_format": {"type": "string", "description": "正文格式，新建时默认 markdown"},
 				"category": {"type": "string", "description": "知识分类"},
-				"metadata": {"type": "object", "description": "完整元数据，新建时默认 {}，更新时整体替换原元数据"},
+				"metadata": {"type": "object", "description": "完整元数据，新建时默认 {}，更新时整体替换用户元数据。missing_references 由系统维护，传入该键无效"},
 				"change_description": {"type": "string", "description": "仅更新时记录修改说明，省略时为 null"}
 			},
 			"if": {"required": ["id"]},

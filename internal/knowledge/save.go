@@ -47,7 +47,8 @@ func Save(ctx context.Context, pool *pgxpool.Pool, in Input) (Result, error) {
 		}
 		err := pool.QueryRow(ctx, `
 			INSERT INTO knowledge (title, content, content_hash, content_format, category, metadata)
-			VALUES ($1, $2, $3, COALESCE($4, 'markdown'), $5, COALESCE($6, '{}'::jsonb))
+			VALUES ($1, $2, $3, COALESCE($4, 'markdown'), $5,
+			        COALESCE($6, '{}'::jsonb) - 'missing_references')
 			RETURNING id::text, version, updated_at`,
 			in.Title, in.Content, hash, in.ContentFormat, in.Category, in.Metadata).
 			Scan(&result.ID, &result.Version, &result.UpdatedAt)
@@ -82,7 +83,12 @@ func Save(ctx context.Context, pool *pgxpool.Pool, in Input) (Result, error) {
 			    content_hash = COALESCE($4, content_hash),
 			    content_format = COALESCE($5, content_format),
 			    category = COALESCE($6, category),
-			    metadata = COALESCE($7, metadata),
+			    metadata = CASE
+			        WHEN $7::jsonb IS NULL THEN metadata
+			        WHEN metadata ? 'missing_references' THEN
+			            jsonb_set($7, '{missing_references}', metadata->'missing_references')
+			        ELSE $7 - 'missing_references'
+			    END,
 			    version = version + 1, updated_at = statement_timestamp()
 			WHERE id = $1
 			RETURNING id::text, version, updated_at`,

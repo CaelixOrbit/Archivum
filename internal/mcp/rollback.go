@@ -73,8 +73,6 @@ func rollbackError(err error) *mcp.CallToolResult {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
-		case "23503":
-			return toolError("not_found", "历史快照引用的来源不存在，未执行回退")
 		case "22P02", "22021":
 			return toolError("invalid_argument", "请检查知识 ID 和回退原因")
 		case "42501":

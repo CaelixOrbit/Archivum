@@ -16,7 +16,7 @@ import (
 func registerManageSource(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "manage_source",
-		Description: "建立、更新或解除知识、结构化记录与来源之间的引用关系，可同时记录原文位置及引用说明。已有引用关系时更新该引用的相关信息。",
+		Description: "建立、更新或解除知识、结构化记录与来源之间的引用关系，可同时记录原文位置及引用说明。已有引用关系时更新该引用的相关信息。单独建立、更新或解除引用关系不产生新的知识版本。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {

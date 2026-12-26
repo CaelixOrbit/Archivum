@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"os"
 
 	"archivum/internal/database"
+	"archivum/internal/mcp"
 
 	"github.com/joho/godotenv"
 )
@@ -19,10 +19,6 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	fmt.Println("================================")
-	fmt.Println("       Archivum Knowledge")
-	fmt.Println("================================")
-
 	dsn, err := databaseURL()
 	if err != nil {
 		return err
@@ -30,26 +26,24 @@ func run(ctx context.Context) error {
 
 	pool, err := database.Open(ctx, dsn)
 	if err != nil {
-		return err
+		return errors.New("数据库连接失败，请检查 DATABASE_URL 和数据库服务")
 	}
 	defer pool.Close()
-	fmt.Println("[OK] PostgreSQL 连接成功")
+	log.Println("[OK] PostgreSQL 连接成功")
 
 	pgVersion, err := database.PostgresVersion(ctx, pool)
 	if err != nil {
-		return err
+		return errors.New("无法读取 PostgreSQL 版本")
 	}
-	fmt.Println("[OK] PostgreSQL 版本：", pgVersion)
+	log.Println("[OK] PostgreSQL 版本：", pgVersion)
 
 	vectorVersion, err := database.PGVectorVersion(ctx, pool)
 	if err != nil {
-		return fmt.Errorf("pgvector 检查失败：%w", err)
+		return errors.New("pgvector 检查失败，请确认当前数据库已启用扩展")
 	}
-	fmt.Println("[OK] pgvector 版本：", vectorVersion)
+	log.Println("[OK] pgvector 版本：", vectorVersion)
 
-	fmt.Println("--------------------------------")
-	fmt.Println("Archivum 初始化检查完成")
-	return nil
+	return mcp.Run(ctx, pool)
 }
 
 func databaseURL() (string, error) {

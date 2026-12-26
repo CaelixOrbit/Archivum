@@ -1,0 +1,83 @@
+// Package mcp 提供 Archivum 的本地 MCP 服务。
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+
+	"archivum/internal/database"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Run 独占标准输入和标准输出，直到客户端断开连接。
+func Run(ctx context.Context, pool *pgxpool.Pool) error {
+	server := mcp.NewServer(&mcp.Implementation{Name: "archivum", Version: "0.1.0"}, nil)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_schema",
+		Description: "获取数据库表结构。不传参数时返回所有可查询的表名及用途，指定表名时返回该表的字段定义、取值约束及外键关联关系。当不确定数据库结构或需要进行多表关联查询时，可先调用此工具。",
+		// name 可以省略，显式传入时只接受字符串。
+		InputSchema: json.RawMessage(`{
+			"type": "object",
+			"properties": {
+				"name": {"type": "string", "description": "省略时列出目录。指定目录中的名称时返回详情，未公开的名称返回 not_found"}
+			},
+			"additionalProperties": false
+		}`),
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, getSchema(pool))
+	return server.Run(ctx, &mcp.StdioTransport{})
+}
+
+type schemaInput struct {
+	Name *string `json:"name,omitempty"`
+}
+
+// omitzero 区分未查询的列表和已查询但无记录的空数组。
+type schemaOutput struct {
+	Relations   []database.Relation `json:"relations,omitzero" jsonschema:"仅目录模式返回，每项描述一个表或视图"`
+	Name        string              `json:"name,omitempty" jsonschema:"详情模式下的表名或视图名"`
+	Description string              `json:"description,omitempty" jsonschema:"详情模式下的数据用途"`
+	Columns     []database.Column   `json:"columns,omitzero" jsonschema:"详情模式下的字段列表"`
+	Links       []database.Link     `json:"links,omitzero" jsonschema:"详情模式下的关联列表，无关联时为空数组"`
+}
+
+func getSchema(pool *pgxpool.Pool) mcp.ToolHandlerFor[schemaInput, schemaOutput] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in schemaInput) (*mcp.CallToolResult, schemaOutput, error) {
+		relations, err := database.Relations(ctx, pool, in.Name)
+		if err != nil {
+			return schemaError("internal_error", "无法读取表目录")
+		}
+		if in.Name == nil {
+			return nil, schemaOutput{Relations: relations}, nil
+		}
+		if len(relations) == 0 {
+			return schemaError("not_found", "未找到指定的表或视图，或该名称未公开")
+		}
+
+		relation := relations[0]
+		columns, err := database.Columns(ctx, pool, relation.Name)
+		if err != nil {
+			return schemaError("internal_error", "无法读取字段定义")
+		}
+		links, err := database.Links(ctx, pool, relation.Name)
+		if err != nil {
+			return schemaError("internal_error", "无法读取外键关联")
+		}
+		return nil, schemaOutput{
+			Name:        relation.Name,
+			Description: relation.Description,
+			Columns:     columns,
+			Links:       links,
+		}, nil
+	}
+}
+
+func schemaError(code, message string) (*mcp.CallToolResult, schemaOutput, error) {
+	return &mcp.CallToolResult{
+		IsError:           true,
+		StructuredContent: map[string]string{"code": code, "message": message},
+		Content:           []mcp.Content{&mcp.TextContent{Text: message}},
+	}, schemaOutput{}, nil
+}

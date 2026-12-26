@@ -28,6 +28,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool) error {
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, getSchema(pool))
 	registerQuerySQL(server, pool)
+	registerSaveKnowledge(server, pool)
 	return server.Run(ctx, &mcp.StdioTransport{})
 }
 

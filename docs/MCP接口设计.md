@@ -9,14 +9,13 @@
 | [`get_schema`](#31-get_schema) | 获取可查询的名称、字段及关联关系 |
 | [`query_sql`](#32-query_sql) | 执行只读查询，读取正文、历史版本或回收站摘要 |
 | [`save_knowledge`](#41-save_knowledge) | 新建知识或修改已有知识 |
-| [`save_record`](#42-save_record) | 新建或更新结构化记录 |
-| [`import_document`](#43-import_document) | 归档原始文件，可同时提交解析结果 |
-| [`update_document`](#44-update_document) | 更新文件解析正文及元数据 |
-| [`save_source`](#45-save_source) | 新建或修改来源 |
-| [`manage_source`](#46-manage_source) | 建立、更新或解除引用关系 |
-| [`delete`](#47-delete) | 将知识、记录、文件或来源移入回收站 |
-| [`restore`](#48-restore) | 从回收站恢复数据 |
-| [`rollback`](#49-rollback) | 用知识的历史快照生成新版本 |
+| [`import_document`](#42-import_document) | 归档原始文件，可同时提交解析结果 |
+| [`update_document`](#43-update_document) | 更新文件解析正文及元数据 |
+| [`save_source`](#44-save_source) | 新建或修改来源 |
+| [`manage_source`](#45-manage_source) | 建立、更新或解除引用关系 |
+| [`delete`](#46-delete) | 将知识、文件或来源移入回收站 |
+| [`restore`](#47-restore) | 从回收站恢复数据 |
+| [`rollback`](#48-rollback) | 用知识的历史快照生成新版本 |
 | [`search_semantic`](#51-search_semantic) | 按含义查找知识或文件中的相关片段 |
 | [`search_keyword`](#52-search_keyword) | 按关键词检索知识正文和文件解析正文 |
 
@@ -27,7 +26,7 @@
 - **数据类型**。参数表采用 JSON 类型名。大部分 ID 使用 UUID 字符串，时间使用带时区的 RFC 3339 字符串。`null` 表示无值。
 - **新建与更新**。用户确认入库内容后，Agent 提交写入请求。服务分配新 ID，记录入库和修改时间。按 ID 更新时，目标不存在或已删除会返回 `not_found`，不会自动新建。
 - **可选字段**。新建时 `metadata` 默认为 `{}`。更新时各工具对省略字段的处理不同，详见对应参数表。仅在明确允许时传入 `null`。
-- **软删除**。常规查询和语义检索隐藏已删除的数据及其历史版本和分块。引用双方均有效时，引用关系才可见。原件被删除后，来源仍可见，关联的 `document_id` 暂时返回 `null`。
+- **软删除**。常规查询、关键词检索和语义检索隐藏已删除的数据及其历史版本和分块。引用双方均有效时，引用关系才可见。原件被删除后，来源仍可见，关联的 `document_id` 暂时返回 `null`。
 - **回收站**。通过 `query_sql` 查询 `trash` 获取已删除数据的摘要，包含 `type`、`id`、`title` 和 `deleted_at`，文件以原始文件名作为标题。
 
 数据管理规则见[总体设计](总体设计.md)，字段和约束见[数据库表定义](数据库表定义.md)。
@@ -79,10 +78,8 @@
     {"name": "documents", "description": "归档的原始文件信息及其解析正文"},
     {"name": "knowledge", "description": "可编辑的文本知识正文"},
     {"name": "knowledge_versions", "description": "文本知识的历史版本完整快照"},
-    {"name": "records", "description": "结构化记录"},
-    {"name": "sources", "description": "知识和结构化记录的来源"},
+    {"name": "sources", "description": "知识的来源"},
     {"name": "knowledge_sources", "description": "知识与来源的引用关系"},
-    {"name": "record_sources", "description": "结构化记录与来源的引用关系"},
     {"name": "chunks", "description": "知识和文件的检索分块"},
     {"name": "trash", "description": "回收站摘要，仅供查询"}
   ]
@@ -183,6 +180,8 @@
 
 更新时仅修改提供的字段，未提供的字段保持原值。至少需要提供一个待修改字段。即使传入 `metadata: {}` 清空用户元数据，系统仍保留原有的 `missing_references`。
 
+需要筛选或统计的属性可写入 `metadata.data`，通过 `query_sql` 查询。关键词检索和语义检索只匹配正文。
+
 服务仅对正文计算 SHA-256，保存为 `content_hash`。更新和回退时，MCP 将修改者记为 `agent`。
 
 #### 返回参数
@@ -201,7 +200,7 @@
   "content": "CSV 适合存储表格数据。",
   "content_format": "markdown",
   "category": "technology",
-  "metadata": {"tags": ["CSV", "JSON"]}
+  "metadata": {"tags": ["CSV", "JSON"], "data": {"export_format": "CSV", "encoding": "UTF-8"}}
 }
 ```
 
@@ -235,50 +234,7 @@
 }
 ```
 
-### 4.2 save_record
-
-新建一条结构化记录，或更新指定 ID 的已有记录。
-
-#### 输入参数
-
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `id` | string | 更新时必填 | 记录 ID，省略时新建记录，提供时更新指定记录，不存在或已删除时返回 `not_found` |
-| `title` | string | 是 | 记录标题 |
-| `record_type` | string | 是 | 记录类型 |
-| `data` | object | 是 | 记录主体数据（JSON 对象），更新时整体替换原值 |
-| `recorded_at` | string | 否 | 实际记录时间。省略时新建取 `null`，更新时省略则保留原值 |
-| `metadata` | object | 否 | 补充元数据，新建默认 `{}`，更新时传入则整体替换，省略则保留原值 |
-
-#### 返回参数
-
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | string | 记录 ID |
-| `recorded_at` | string 或 null | 实际记录时间，未指定时为 `null` |
-| `updated_at` | string | 本次保存时间 |
-
-#### 输入示例
-
-```json
-{
-  "title": "导出文件设置",
-  "record_type": "technical_parameter",
-  "data": {"format": "CSV", "encoding": "UTF-8"}
-}
-```
-
-#### 返回示例
-
-```json
-{
-  "id": "44444444-4444-4444-8444-444444444444",
-  "recorded_at": null,
-  "updated_at": "2026-12-26T10:01:00+08:00"
-}
-```
-
-### 4.3 import_document
+### 4.2 import_document
 
 归档一份本地原始文件，可同时附带解析正文。原始文件归档后保持只读不变，存储路径由服务统一分配。若原件内容发生变更，须重新归档为新文件。
 
@@ -320,7 +276,7 @@
 }
 ```
 
-### 4.4 update_document
+### 4.3 update_document
 
 补交或更新已归档文件的解析正文及元数据。仅修改指定字段，未提供的字段保持原值。更新操作不会修改原始文件。
 
@@ -367,7 +323,7 @@
 }
 ```
 
-### 4.5 save_source
+### 4.4 save_source
 
 新建或修改来源信息。不提供来源 ID 时创建新来源，提供来源 ID 时仅更新指定字段。来源可关联已归档的原始文件，也可独立保存外部链接及文献信息。
 
@@ -410,9 +366,9 @@
 }
 ```
 
-### 4.6 manage_source
+### 4.5 manage_source
 
-建立、更新或解除知识、结构化记录与来源之间的引用关系，可同时记录原文位置及引用说明。已有引用关系时更新该引用的相关信息。单独建立、更新或解除引用关系不产生新的知识版本。
+建立、更新或解除知识与来源之间的引用关系，可同时记录原文位置及引用说明。已有引用关系时更新该引用的相关信息。单独建立、更新或解除引用关系不产生新的知识版本。
 
 #### 输入参数
 
@@ -420,13 +376,12 @@
 | --- | --- | --- | --- |
 | `action` | string | 是 | 操作类型：`link` 建立或覆盖引用，`unlink` 解除引用 |
 | `source_id` | string | 是 | 来源 ID，不存在或已删除返回 `not_found` |
-| `target_type` | string | 是 | 引用方类型：`knowledge` 或 `record` |
-| `target_id` | string | 是 | 引用方的知识 ID 或记录 ID，不存在或已删除返回 `not_found` |
+| `knowledge_id` | string | 是 | 知识 ID，不存在或已删除返回 `not_found` |
 | `locator` | string | 否 | 仅 `link` 使用。原文位置标注（如页码、章节），重复 `link` 时未传会清空原值，多处位置请合并填写 |
 | `note` | string | 否 | 仅 `link` 使用。引用说明，重复 `link` 时未传会清空原值 |
 
-- 同一篇知识或记录与同一来源之间只有一条引用，重复调用 `link` 会整体替换 `locator` 和 `note`。
-- `unlink` 仅解除指定引用，保留来源、原件和引用方，引用不存在时返回 `not_found`。
+- 同一篇知识与同一来源之间只有一条引用，重复调用 `link` 会整体替换 `locator` 和 `note`。
+- `unlink` 仅解除指定引用，保留知识、来源和原件，引用不存在时返回 `not_found`。
 
 #### 返回参数
 
@@ -434,8 +389,7 @@
 | --- | --- | --- |
 | `action` | string | 本次执行的操作类型（`link` 或 `unlink`） |
 | `source_id` | string | 来源 ID |
-| `target_type` | string | 引用方类型 |
-| `target_id` | string | 引用方的知识 ID 或记录 ID |
+| `knowledge_id` | string | 知识 ID |
 
 #### 输入示例（建立引用）
 
@@ -443,8 +397,7 @@
 {
   "action": "link",
   "source_id": "33333333-3333-4333-8333-333333333333",
-  "target_type": "knowledge",
-  "target_id": "11111111-1111-4111-8111-111111111111",
+  "knowledge_id": "11111111-1111-4111-8111-111111111111",
   "locator": "第 3 页"
 }
 ```
@@ -455,8 +408,7 @@
 {
   "action": "link",
   "source_id": "33333333-3333-4333-8333-333333333333",
-  "target_type": "knowledge",
-  "target_id": "11111111-1111-4111-8111-111111111111"
+  "knowledge_id": "11111111-1111-4111-8111-111111111111"
 }
 ```
 
@@ -466,8 +418,7 @@
 {
   "action": "unlink",
   "source_id": "33333333-3333-4333-8333-333333333333",
-  "target_type": "knowledge",
-  "target_id": "11111111-1111-4111-8111-111111111111"
+  "knowledge_id": "11111111-1111-4111-8111-111111111111"
 }
 ```
 
@@ -477,20 +428,19 @@
 {
   "action": "unlink",
   "source_id": "33333333-3333-4333-8333-333333333333",
-  "target_type": "knowledge",
-  "target_id": "11111111-1111-4111-8111-111111111111"
+  "knowledge_id": "11111111-1111-4111-8111-111111111111"
 }
 ```
 
-### 4.7 delete
+### 4.6 delete
 
-将指定的知识、结构化记录、文件或来源移入回收站（软删除）。原始文件、历史版本和引用关系均会保留，知识版本号不变。如需恢复，请调用 `restore`。
+将指定的知识、文件或来源移入回收站（软删除）。原始文件、历史版本和引用关系均会保留，知识版本号不变。如需恢复，请调用 `restore`。
 
 #### 输入参数
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `type` | string | 是 | 数据类型：`knowledge`、`record`、`document` 或 `source` |
+| `type` | string | 是 | 数据类型：`knowledge`、`document` 或 `source` |
 | `id` | string | 是 | 待删除的 ID，不存在或已在回收站时返回 `not_found` |
 
 #### 返回参数
@@ -520,15 +470,15 @@
 }
 ```
 
-### 4.8 restore
+### 4.7 restore
 
-将回收站中的指定数据恢复为有效状态，使其重新出现在常规查询和语义检索中。知识版本号保持不变，原有的历史版本和引用关系自动恢复可见。
+将回收站中的指定数据恢复为有效状态，使其重新出现在常规查询、关键词检索和语义检索中。知识版本号保持不变，原有的历史版本和引用关系自动恢复可见。
 
 #### 输入参数
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `type` | string | 是 | 数据类型：`knowledge`、`record`、`document` 或 `source` |
+| `type` | string | 是 | 数据类型：`knowledge`、`document` 或 `source` |
 | `id` | string | 是 | 回收站中对象的 ID，未删除或不存在时返回 `not_found` |
 
 #### 返回参数
@@ -558,7 +508,7 @@
 }
 ```
 
-### 4.9 rollback
+### 4.8 rollback
 
 将指定知识回退到某个历史版本。回退时自动保存当前版本的完整快照，恢复目标版本的标题、正文、正文格式、分类、元数据及引用关系，并生成新的最新版本，保留全部历史版本。
 
@@ -725,7 +675,7 @@ v3 的内容及引用关系与 v1 归档时一致，历史保留 v1 和 v2。来
 | 错误码 | 含义 | 建议处理 |
 | --- | --- | --- |
 | `invalid_argument` | 缺少必填字段、参数类型或取值不合法、参数组合冲突，或 SQL 语法有误 | 按参数说明和错误提示修正请求后重试 |
-| `not_found` | 指定的表或视图、知识、记录、文件、来源、引用或历史快照不存在，或当前状态不允许操作（如目标已在回收站中） | 核对名称、ID、版本号及回收站状态后再操作 |
+| `not_found` | 指定的表或视图、知识、文件、来源、引用或历史快照不存在，或当前状态不允许操作（如目标已在回收站中） | 核对名称、ID、版本号及回收站状态后再操作 |
 | `forbidden` | 查询访问了未公开对象或执行了禁止操作，或导入路径不在获准目录内 | 改用 `get_schema` 公开的表或视图，或获准导入的文件路径 |
 | `timeout` | 执行超时 | 缩小查询范围后重试，若为写入操作且结果不明，先通过 `query_sql` 确认状态再决定是否重试 |
 | `unavailable` | 外部依赖暂时不可用，或检索索引尚未就绪 | 稍后重试，或先通过 `query_sql` 读取已保存的正文 |

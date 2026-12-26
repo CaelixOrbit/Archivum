@@ -29,47 +29,71 @@ type Service struct {
 	pool      *pgxpool.Pool
 	client    *embedding.Client
 	notify    chan struct{}
+	vectors   chan struct{}
 	indexMu   sync.Mutex
 	dimension atomic.Int32
 }
 
 func New(pool *pgxpool.Pool, client *embedding.Client) *Service {
-	return &Service{pool: pool, client: client, notify: make(chan struct{}, 1)}
+	return &Service{pool: pool, client: client, notify: make(chan struct{}, 1), vectors: make(chan struct{}, 1)}
 }
 
 // Notify 合并并发写入通知，不阻塞正文保存。
 func (s *Service) Notify() {
-	if s.client == nil {
-		return
-	}
 	select {
 	case s.notify <- struct{}{}:
 	default:
 	}
 }
 
-// Run 启动时补全索引。定期检查可重试失败项，也能发现其他进程写入的内容。
+// Run 始终补齐分块。向量任务单独执行，模型慢或不可用时仍能处理新正文。
 func (s *Service) Run(ctx context.Context) {
-	if s.client == nil {
-		<-ctx.Done()
-		return
+	var wg sync.WaitGroup
+	if s.client != nil {
+		wg.Go(func() { s.runVectors(ctx) })
 	}
+	defer wg.Wait()
+
 	for ctx.Err() == nil {
-		notify := s.notify
+		if err := s.fillChunks(ctx); err != nil && ctx.Err() == nil {
+			log.Println("部分分块未能保存，稍后重试")
+		}
+		if s.client != nil {
+			select {
+			case s.vectors <- struct{}{}:
+			default:
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.notify:
+		case <-time.After(time.Minute):
+		}
+	}
+}
+
+func (s *Service) runVectors(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.vectors:
+		}
 		if err := s.index(ctx, false); err != nil && ctx.Err() == nil {
 			if errors.Is(err, errRejected) {
 				log.Println(errRejected)
 			} else {
 				log.Println("语义索引未能全部生成，稍后重试")
 			}
-			// 从失败时开始等待一分钟，避免积压的通知使服务持续重试。
-			notify = nil
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-notify:
-		case <-time.After(time.Minute):
+			// 只对向量重试限速，分块任务可继续接收写入通知。
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Minute):
+			}
+			// 模型请求耗时可能超过一分钟，确保失败后仍有一次待处理的通知。
+			s.Notify()
 		}
 	}
 }
@@ -79,7 +103,11 @@ func (s *Service) Reindex(ctx context.Context) error {
 	if s.client == nil {
 		return ErrUnavailable
 	}
-	if err := s.index(ctx, true); err != nil {
+	err := s.fillChunks(ctx)
+	if err == nil {
+		err = s.index(ctx, true)
+	}
+	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

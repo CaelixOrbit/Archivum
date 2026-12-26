@@ -24,10 +24,8 @@ var knowledge = origin{"knowledge", "knowledge_id"}
 var documents = origin{"documents", "document_id"}
 
 type part struct {
-	ID         string
-	Content    string
-	Ready      bool
-	Start, End int
+	ID      string
+	Content string
 }
 
 type article struct {
@@ -36,54 +34,76 @@ type article struct {
 	parts            []part
 }
 
-// 先取 ID 并释放连接，再逐篇读取正文。已知维度后只选择缺分块或缺向量的记录。
-func (s *Service) pending(ctx context.Context, src origin, table string) ([]string, error) {
-	sql := "SELECT p.id::text FROM " + src.table + " p WHERE " + activeText
-	if table != "" {
-		sql += fmt.Sprintf(` AND (
-			NOT EXISTS (SELECT 1 FROM chunks c WHERE c.%[1]s = p.id)
-			OR EXISTS (SELECT 1 FROM chunks c LEFT JOIN %[2]s e ON e.chunk_id = c.id
-			           WHERE c.%[1]s = p.id AND e.chunk_id IS NULL)
-		)`, src.column, table)
-	}
-	rows, err := s.pool.Query(ctx, sql)
+// 先取 ID 并释放连接，再逐篇读取正文。条件只用内部表名和列名构造。
+func (s *Service) pending(ctx context.Context, src origin, filter string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, "SELECT p.id::text FROM "+src.table+" p WHERE "+activeText+" AND "+filter)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-func (s *Service) load(ctx context.Context, a *article, table string) error {
-	join, ready := "", "false"
-	if table != "" {
-		join = " LEFT JOIN " + table + " e ON e.chunk_id = c.id"
-		ready = "e.chunk_id IS NOT NULL"
+// lock 核对分块或向量生成期间正文和格式没有变化。
+func (a article) lock(ctx context.Context, tx pgx.Tx) error {
+	return tx.QueryRow(ctx, `SELECT 1 FROM `+a.table+`
+		WHERE id = $1 AND deleted_at IS NULL AND content = $2 AND content_format = $3
+		FOR UPDATE`, a.id, a.text, a.format).Scan(nil)
+}
+
+func (s *Service) fillChunks(ctx context.Context) error {
+	for _, src := range []origin{knowledge, documents} {
+		missing := "NOT EXISTS (SELECT 1 FROM chunks c WHERE c." + src.column + " = p.id)"
+		ids, err := s.pending(ctx, src, missing)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			a := article{origin: src, id: id}
+			if err := s.split(ctx, a); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
 	}
-	err := s.pool.QueryRow(ctx, fmt.Sprintf(`
-		SELECT p.content, p.content_format, COALESCE((
-			SELECT jsonb_agg(jsonb_build_object('id', c.id, 'content', c.content, 'ready', %s)
-			                 ORDER BY c.chunk_index)
-			FROM chunks c %s WHERE c.%s = p.id
-		), '[]'::jsonb)
-		FROM %s p WHERE p.id = $1 AND `+activeText, ready, join, a.column, a.table), a.id).
-		Scan(&a.text, &a.format, &a.parts)
+	return nil
+}
+
+// split 不等待模型。加锁后再次检查是否已有其他进程写入同一篇的分块。
+func (s *Service) split(ctx context.Context, a article) error {
+	err := s.pool.QueryRow(ctx, "SELECT content, content_format FROM "+a.table+" p WHERE id = $1 AND "+activeText,
+		a.id).Scan(&a.text, &a.format)
 	if err != nil {
 		return err
 	}
-	if len(a.parts) == 0 {
-		for _, c := range chunk.Split(a.text) {
-			a.parts = append(a.parts, part{Content: c.Content, Start: c.Start, End: c.End})
-		}
-	} else {
-		missing := a.parts[:0]
-		for _, p := range a.parts {
-			if !p.Ready {
-				missing = append(missing, p)
-			}
-		}
-		a.parts = missing
+	texts, err := chunk.Split(ctx, a.text)
+	if err != nil {
+		return err
 	}
-	return nil
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := a.lock(ctx, tx); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `
+			INSERT INTO chunks (`+a.column+`, chunk_index, content)
+			SELECT $1::uuid, (n - 1)::integer, body FROM unnest($2::text[]) WITH ORDINALITY AS t(body, n)
+			WHERE NOT EXISTS (SELECT 1 FROM chunks WHERE `+a.column+` = $1)`, a.id, texts)
+		return err
+	})
+}
+
+// load 只读取已保存且需要补向量的分块。重建时 table 为空，读取全部分块。
+func (s *Service) load(ctx context.Context, a *article, table string) error {
+	join, filter := "", ""
+	if table != "" {
+		join = " LEFT JOIN " + table + " e ON e.chunk_id = c.id"
+		filter = " AND e.chunk_id IS NULL"
+	}
+	return s.pool.QueryRow(ctx, fmt.Sprintf(`
+		SELECT p.content, p.content_format, COALESCE((
+			SELECT jsonb_agg(jsonb_build_object('id', c.id, 'content', c.content) ORDER BY c.chunk_index)
+			FROM chunks c %s WHERE c.%s = p.id %s
+		), '[]'::jsonb)
+		FROM %s p WHERE p.id = $1 AND `+activeText, join, a.column, filter, a.table), a.id).
+		Scan(&a.text, &a.format, &a.parts)
 }
 
 func (s *Service) index(ctx context.Context, force bool) error {
@@ -113,7 +133,14 @@ func (s *Service) index(ctx context.Context, force bool) error {
 	}
 	var incomplete error
 	for _, src := range []origin{knowledge, documents} {
-		ids, err := s.pending(ctx, src, existing)
+		filter := "EXISTS (SELECT 1 FROM chunks c WHERE c." + src.column + " = p.id)"
+		if existing != "" {
+			filter = fmt.Sprintf(`EXISTS (
+				SELECT 1 FROM chunks c LEFT JOIN %s e ON e.chunk_id = c.id
+				WHERE c.%s = p.id AND e.chunk_id IS NULL
+			)`, existing, src.column)
+		}
+		ids, err := s.pending(ctx, src, filter)
 		if err != nil {
 			return err
 		}
@@ -129,6 +156,9 @@ func (s *Service) index(ctx context.Context, force bool) error {
 				return err
 			}
 			if len(a.parts) == 0 {
+				if force {
+					incomplete = errChanged
+				}
 				continue
 			}
 			texts := make([]string, len(a.parts))
@@ -180,23 +210,10 @@ func (s *Service) index(ctx context.Context, force bool) error {
 // store 重新锁定并核对正文。旧分块已失效时整篇放弃，避免串用其他版本的向量。
 func (s *Service) store(ctx context.Context, a article, table string, vectors [][]float32) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT 1 FROM `+a.table+`
-			WHERE id = $1 AND deleted_at IS NULL AND content = $2 AND content_format = $3
-			FOR UPDATE`, a.id, a.text, a.format).Scan(nil)
-		if err != nil {
+		if err := a.lock(ctx, tx); err != nil {
 			return err
 		}
 		for i, p := range a.parts {
-			if p.ID == "" {
-				err = tx.QueryRow(ctx, `
-					INSERT INTO chunks (`+a.column+`, chunk_index, content, location)
-					VALUES ($1, $2, $3, jsonb_build_object('start', $4::int, 'end', $5::int))
-					ON CONFLICT DO NOTHING RETURNING id::text`,
-					a.id, i, p.Content, p.Start, p.End).Scan(&p.ID)
-				if err != nil {
-					return err
-				}
-			}
 			tag, err := tx.Exec(ctx, `
 				INSERT INTO `+table+` (chunk_id, embedding)
 				SELECT id, $2::text::vector FROM chunks

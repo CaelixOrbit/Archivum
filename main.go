@@ -70,18 +70,17 @@ func run(ctx context.Context, reindex bool) error {
 		return nil
 	}
 
-	if client != nil {
-		// MCP 客户端断开时也要先停止索引任务，再关闭数据库连接池。
-		indexCtx, cancel := context.WithCancel(ctx)
-		var wg sync.WaitGroup
-		wg.Go(func() { index.Run(indexCtx) })
-		defer func() {
-			cancel()
-			wg.Wait()
-		}()
-	} else if cfg.embedding.Model != "" {
+	if client == nil && cfg.embedding.Model != "" {
 		log.Println("向量服务配置无效，语义检索已停用")
 	}
+	// MCP 客户端断开时也要先停止分块和向量任务，再关闭数据库连接池。
+	indexCtx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	wg.Go(func() { index.Run(indexCtx) })
+	defer func() {
+		cancel()
+		wg.Wait()
+	}()
 	return mcp.Run(ctx, pool, cfg.storageRoot, index)
 }
 

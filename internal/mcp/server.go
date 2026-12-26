@@ -27,6 +27,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool) error {
 		}`),
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, getSchema(pool))
+	registerQuerySQL(server, pool)
 	return server.Run(ctx, &mcp.StdioTransport{})
 }
 
@@ -75,9 +76,13 @@ func getSchema(pool *pgxpool.Pool) mcp.ToolHandlerFor[schemaInput, schemaOutput]
 }
 
 func schemaError(code, message string) (*mcp.CallToolResult, schemaOutput, error) {
+	return toolError(code, message), schemaOutput{}, nil
+}
+
+func toolError(code, message string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{
 		IsError:           true,
 		StructuredContent: map[string]string{"code": code, "message": message},
 		Content:           []mcp.Content{&mcp.TextContent{Text: message}},
-	}, schemaOutput{}, nil
+	}
 }

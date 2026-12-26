@@ -53,12 +53,21 @@ const visibleRelations = `
 	)
 `
 
-// Relations 按公开顺序列出可查询表。指定名称时只查找该表。
+// trash 是查询时生成的回收站摘要，仅在四个来源表都可读时公开。
+const trashDescription = "回收站摘要，仅供查询"
+
+// Relations 按公开顺序列出可查询对象。指定名称时只查找该对象。
 func Relations(ctx context.Context, pool *pgxpool.Pool, name *string) ([]Relation, error) {
 	rows, err := pool.Query(ctx, visibleRelations+`
-		SELECT name, description FROM visible
+		SELECT name, description FROM (
+			SELECT sort_order, name, description FROM visible
+			UNION ALL
+			SELECT 9, 'trash', $2::text FROM visible
+			WHERE name IN ('knowledge', 'documents', 'records', 'sources')
+			HAVING count(*) = 4
+		) AS directory
 		WHERE $1::text IS NULL OR name = $1
-		ORDER BY sort_order`, name)
+		ORDER BY sort_order`, name, trashDescription)
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +76,14 @@ func Relations(ctx context.Context, pool *pgxpool.Pool, name *string) ([]Relatio
 
 // Columns 按实际列顺序读取类型、注释、可空性和单列检查约束。
 func Columns(ctx context.Context, pool *pgxpool.Pool, name string) ([]Column, error) {
+	if name == "trash" {
+		return []Column{
+			{Name: "type", Type: "text", Description: "对象类型", Enum: []string{"document", "knowledge", "record", "source"}},
+			{Name: "id", Type: "uuid", Description: "已删除对象的 ID"},
+			{Name: "title", Type: "text", Description: "标题或原始文件名", Nullable: true},
+			{Name: "deleted_at", Type: "timestamp with time zone", Description: "软删除时间"},
+		}, nil
+	}
 	rows, err := pool.Query(ctx, visibleRelations+`
 		SELECT a.attname, pg_catalog.format_type(a.atttypid, a.atttypmod),
 		       COALESCE(pg_catalog.col_description(a.attrelid, a.attnum), ''), NOT a.attnotnull,
@@ -116,6 +133,9 @@ func enumValues(checks []string) []string {
 
 // Links 按字段序号列出当前表指向其他可见表的外键。
 func Links(ctx context.Context, pool *pgxpool.Pool, name string) ([]Link, error) {
+	if name == "trash" {
+		return []Link{}, nil
+	}
 	rows, err := pool.Query(ctx, visibleRelations+`
 		SELECT src.name, a.attname, dst.name, b.attname
 		FROM pg_catalog.pg_constraint c

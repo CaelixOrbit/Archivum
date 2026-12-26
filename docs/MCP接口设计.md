@@ -13,6 +13,7 @@
 | [`import_document`](#43-import_document) | 归档原始文件，可同时提交解析结果 |
 | [`update_document`](#44-update_document) | 更新文件解析正文及元数据 |
 | [`save_source`](#45-save_source) | 新建或修改来源 |
+| [`manage_source`](#46-manage_source) | 建立、更新或解除引用关系 |
 
 ## 2. 通用约定
 
@@ -399,6 +400,78 @@
 ```json
 {
   "id": "33333333-3333-4333-8333-333333333333"
+}
+```
+
+### 4.6 manage_source
+
+建立、更新或解除知识、结构化记录与来源之间的引用关系，可同时记录原文位置及引用说明。已有引用关系时更新该引用的相关信息。
+
+#### 输入参数
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `action` | string | 是 | 操作类型：`link` 建立或覆盖引用，`unlink` 解除引用 |
+| `source_id` | string | 是 | 来源 ID，不存在或已删除返回 `not_found` |
+| `target_type` | string | 是 | 引用方类型：`knowledge` 或 `record` |
+| `target_id` | string | 是 | 引用方的知识 ID 或记录 ID，不存在或已删除返回 `not_found` |
+| `locator` | string | 否 | 仅 `link` 使用。原文位置标注（如页码、章节），重复 `link` 时未传会清空原值，多处位置请合并填写 |
+| `note` | string | 否 | 仅 `link` 使用。引用说明，重复 `link` 时未传会清空原值 |
+
+- 同一篇知识或记录与同一来源之间只有一条引用，重复调用 `link` 会整体替换 `locator` 和 `note`。
+- `unlink` 仅解除指定引用，保留来源、原件和引用方，引用不存在时返回 `not_found`。
+
+#### 返回参数
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `action` | string | 本次执行的操作类型（`link` 或 `unlink`） |
+| `source_id` | string | 来源 ID |
+| `target_type` | string | 引用方类型 |
+| `target_id` | string | 引用方的知识 ID 或记录 ID |
+
+#### 输入示例（建立引用）
+
+```json
+{
+  "action": "link",
+  "source_id": "33333333-3333-4333-8333-333333333333",
+  "target_type": "knowledge",
+  "target_id": "11111111-1111-4111-8111-111111111111",
+  "locator": "第 3 页"
+}
+```
+
+#### 返回示例（建立引用）
+
+```json
+{
+  "action": "link",
+  "source_id": "33333333-3333-4333-8333-333333333333",
+  "target_type": "knowledge",
+  "target_id": "11111111-1111-4111-8111-111111111111"
+}
+```
+
+#### 输入示例（解除引用）
+
+```json
+{
+  "action": "unlink",
+  "source_id": "33333333-3333-4333-8333-333333333333",
+  "target_type": "knowledge",
+  "target_id": "11111111-1111-4111-8111-111111111111"
+}
+```
+
+#### 返回示例（解除引用）
+
+```json
+{
+  "action": "unlink",
+  "source_id": "33333333-3333-4333-8333-333333333333",
+  "target_type": "knowledge",
+  "target_id": "11111111-1111-4111-8111-111111111111"
 }
 ```
 

@@ -1,0 +1,33 @@
+# Go 编译产物
+/archivum
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# 测试二进制文件
+*.test
+
+# 代码覆盖率及其他测试产物
+*.out
+coverage.html
+coverage.txt
+coverage.xml
+*.coverprofile
+profile.cov
+
+# 依赖目录（按需取消注释）
+# vendor/
+
+# Go 工作区文件
+go.work
+go.work.sum
+
+# 环境变量文件
+.env
+.env.*
+!.env.example
+
+# 编辑器及 IDE（按需取消注释）
+.vscode/

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"path/filepath"
 
 	"archivum/internal/database"
 	"archivum/internal/mcp"
@@ -19,7 +20,7 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	dsn, err := databaseURL()
+	dsn, storageRoot, err := loadConfig()
 	if err != nil {
 		return err
 	}
@@ -43,20 +44,33 @@ func run(ctx context.Context) error {
 	}
 	log.Println("[OK] pgvector 版本：", vectorVersion)
 
-	return mcp.Run(ctx, pool)
+	return mcp.Run(ctx, pool, storageRoot)
 }
 
-func databaseURL() (string, error) {
-	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
-		return dsn, nil
+func loadConfig() (string, string, error) {
+	dsn := os.Getenv("DATABASE_URL")
+	storageRoot := os.Getenv("ARCHIVUM_STORAGE_ROOT")
+	if dsn == "" || storageRoot == "" {
+		config, err := godotenv.Read()
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", "", errors.New("无法读取或解析 .env，请检查文件权限和格式")
+		}
+		if dsn == "" {
+			dsn = config["DATABASE_URL"]
+		}
+		if storageRoot == "" {
+			storageRoot = config["ARCHIVUM_STORAGE_ROOT"]
+		}
 	}
-
-	config, err := godotenv.Read()
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", errors.New("无法读取或解析 .env，请检查文件权限和格式")
+	if dsn == "" {
+		return "", "", errors.New("请在环境变量或当前目录的 .env 文件中设置 DATABASE_URL")
 	}
-	if dsn := config["DATABASE_URL"]; dsn != "" {
-		return dsn, nil
+	if storageRoot == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", "", errors.New("无法获取用户主目录，请设置 ARCHIVUM_STORAGE_ROOT")
+		}
+		storageRoot = filepath.Join(home, "Archivum", "storage")
 	}
-	return "", errors.New("请在环境变量或当前目录的 .env 文件中设置 DATABASE_URL")
+	return dsn, storageRoot, nil
 }

@@ -10,6 +10,7 @@
 | [`query_sql`](#32-query_sql) | 执行只读查询，读取正文、历史版本或回收站摘要 |
 | [`save_knowledge`](#41-save_knowledge) | 新建知识或修改已有知识 |
 | [`save_record`](#42-save_record) | 新建或更新结构化记录 |
+| [`import_document`](#43-import_document) | 归档原始文件，可同时提交解析结果 |
 
 ## 2. 通用约定
 
@@ -264,6 +265,48 @@
   "id": "44444444-4444-4444-8444-444444444444",
   "recorded_at": null,
   "updated_at": "2026-12-26T10:01:00+08:00"
+}
+```
+
+### 4.3 import_document
+
+归档一份本地原始文件，可同时附带解析正文。原始文件归档后保持只读不变，存储路径由服务统一分配。若原件内容发生变更，须重新归档为新文件。
+
+#### 输入参数
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `import_path` | string | 是 | 服务端可读取且获准导入的本地文件路径。未授权返回 `forbidden`，不存在返回 `not_found` |
+| `content` | string | 否 | 完整解析正文，须与 `content_format` 同时提供。尚未解析时三个解析字段一并省略 |
+| `content_format` | string | 否 | 解析正文格式，须与 `content` 同时提供 |
+| `extracted_at` | string | 否 | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间 |
+| `metadata` | object | 否 | 文件元数据，省略时默认 `{}` |
+
+允许文件内容相同的原件分别归档。服务不返回内部归档路径。
+
+#### 返回参数
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | string | 新分配的文件 ID，用于后续查询、更新解析结果或关联来源 |
+| `filename` | string | 原始文件名 |
+| `file_hash` | string | 原始文件的 SHA-256 哈希值 |
+| `extracted_at` | string 或 null | 解析完成时间，未提交解析结果时未 `null` |
+
+#### 输入示例
+
+```json
+{"import_path": "D:/Imports/数据交换格式.pdf"}
+```
+
+#### 返回示例
+
+```json
+{
+  "id": "22222222-2222-4222-8222-222222222222",
+  "filename": "数据交换格式.pdf",
+  "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91",
+  "extracted_at": null
 }
 ```
 

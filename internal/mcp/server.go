@@ -12,7 +12,7 @@ import (
 )
 
 // Run 独占标准输入和标准输出，直到客户端断开连接。
-func Run(ctx context.Context, pool *pgxpool.Pool) error {
+func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string) error {
 	server := mcp.NewServer(&mcp.Implementation{Name: "archivum", Version: "0.1.0"}, nil)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_schema",
@@ -30,6 +30,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool) error {
 	registerQuerySQL(server, pool)
 	registerSaveKnowledge(server, pool)
 	registerSaveRecord(server, pool)
+	registerImportDocument(server, pool, storageRoot)
 	return server.Run(ctx, &mcp.StdioTransport{})
 }
 

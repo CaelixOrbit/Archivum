@@ -36,6 +36,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string) error {
 	registerManageSource(server, pool)
 	registerDelete(server, pool)
 	registerRestore(server, pool)
+	registerRollback(server, pool)
 	return server.Run(ctx, &mcp.StdioTransport{})
 }
 

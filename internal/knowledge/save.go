@@ -71,20 +71,7 @@ func Save(ctx context.Context, pool *pgxpool.Pool, in Input) (Result, error) {
 			return err
 		}
 
-		// 从关联表读取全部引用，包括因来源软删除而暂时不可见的引用。
-		_, err = tx.Exec(ctx, `
-			INSERT INTO knowledge_versions
-				(knowledge_id, version, title, content, content_hash, content_format,
-				 category, references_snapshot, metadata, modified_by, change_description)
-			SELECT k.id, k.version, k.title, k.content, k.content_hash, k.content_format,
-			       k.category, COALESCE((
-			           SELECT jsonb_agg(jsonb_build_object(
-			               'source_id', ks.source_id, 'locator', ks.locator, 'note', ks.note
-			           ) ORDER BY ks.source_id)
-			           FROM knowledge_sources ks WHERE ks.knowledge_id = k.id
-			       ), '[]'::jsonb), k.metadata, 'agent', $2
-			FROM knowledge k WHERE k.id = $1`, id, in.ChangeDescription)
-		if err != nil {
+		if err := archiveCurrent(ctx, tx, id, in.ChangeDescription); err != nil {
 			return err
 		}
 
@@ -114,4 +101,21 @@ func Save(ctx context.Context, pool *pgxpool.Pool, in Input) (Result, error) {
 		return Result{}, err
 	}
 	return result, nil
+}
+
+// archiveCurrent 在锁定知识行后归档当前版本，包含因来源软删除而暂时不可见的引用。
+func archiveCurrent(ctx context.Context, tx pgx.Tx, id string, description *string) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO knowledge_versions
+			(knowledge_id, version, title, content, content_hash, content_format,
+			 category, references_snapshot, metadata, modified_by, change_description)
+		SELECT k.id, k.version, k.title, k.content, k.content_hash, k.content_format,
+		       k.category, COALESCE((
+		           SELECT jsonb_agg(jsonb_build_object(
+		               'source_id', ks.source_id, 'locator', ks.locator, 'note', ks.note
+		           ) ORDER BY ks.source_id)
+		           FROM knowledge_sources ks WHERE ks.knowledge_id = k.id
+		       ), '[]'::jsonb), k.metadata, 'agent', $2
+		FROM knowledge k WHERE k.id = $1`, id, description)
+	return err
 }

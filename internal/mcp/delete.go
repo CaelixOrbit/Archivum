@@ -17,11 +17,11 @@ import (
 func registerDelete(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "delete",
-		Description: "将指定的知识、结构化记录、文件或来源移入回收站（软删除）。原始文件、历史版本和引用关系均会保留，知识版本号不变。如需恢复，请调用 restore。",
+		Description: "将指定的知识、文件或来源移入回收站（软删除）。原始文件、历史版本和引用关系均会保留，知识版本号不变。如需恢复，请调用 restore。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
-				"type": {"type": "string", "enum": ["knowledge", "record", "document", "source"], "description": "数据类型，knowledge、record、document 或 source"},
+				"type": {"type": "string", "enum": ["knowledge", "document", "source"], "description": "数据类型，knowledge、document 或 source"},
 				"id": {"type": "string", "format": "uuid", "description": "待删除的 ID，不存在或已在回收站时返回 not_found"}
 			},
 			"required": ["type", "id"],
@@ -30,7 +30,7 @@ func registerDelete(server *mcp.Server, pool *pgxpool.Pool) {
 		OutputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
-				"type": {"type": "string", "enum": ["knowledge", "record", "document", "source"], "description": "已移入回收站的数据类型"},
+				"type": {"type": "string", "enum": ["knowledge", "document", "source"], "description": "已移入回收站的数据类型"},
 				"id": {"type": "string", "format": "uuid", "description": "已移入回收站的 ID"},
 				"deleted_at": {"type": "string", "format": "date-time", "description": "软删除时间"}
 			},

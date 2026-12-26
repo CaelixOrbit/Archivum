@@ -17,7 +17,7 @@ func registerRestore(server *mcp.Server, pool *pgxpool.Pool) {
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
-				"type": {"type": "string", "enum": ["knowledge", "record", "document", "source"], "description": "数据类型，knowledge、record、document 或 source"},
+				"type": {"type": "string", "enum": ["knowledge", "document", "source"], "description": "数据类型，knowledge、document 或 source"},
 				"id": {"type": "string", "format": "uuid", "description": "回收站中对象的 ID，未删除或不存在时返回 not_found"}
 			},
 			"required": ["type", "id"],
@@ -26,7 +26,7 @@ func registerRestore(server *mcp.Server, pool *pgxpool.Pool) {
 		OutputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
-				"type": {"type": "string", "enum": ["knowledge", "record", "document", "source"], "description": "已恢复的数据类型"},
+				"type": {"type": "string", "enum": ["knowledge", "document", "source"], "description": "已恢复的数据类型"},
 				"id": {"type": "string", "format": "uuid", "description": "已恢复的 ID"},
 				"deleted_at": {"type": "null", "description": "删除标记已清除，固定为 null"}
 			},

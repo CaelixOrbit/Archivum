@@ -1,4 +1,4 @@
-// Package trash 管理知识、记录、文件和来源的回收站状态。
+// Package trash 管理知识、文件和来源的回收站状态。
 package trash
 
 import (
@@ -24,8 +24,6 @@ type DeleteResult struct {
 // 表名固定。statement_timestamp() 在同一条语句中返回相同时间。
 var deleteSQL = map[string]string{
 	"knowledge": `UPDATE knowledge SET deleted_at = statement_timestamp(), updated_at = statement_timestamp()
-		WHERE id = $1 AND deleted_at IS NULL RETURNING id::text, deleted_at`,
-	"record": `UPDATE records SET deleted_at = statement_timestamp(), updated_at = statement_timestamp()
 		WHERE id = $1 AND deleted_at IS NULL RETURNING id::text, deleted_at`,
 	"document": `UPDATE documents SET deleted_at = statement_timestamp()
 		WHERE id = $1 AND deleted_at IS NULL RETURNING id::text, deleted_at`,

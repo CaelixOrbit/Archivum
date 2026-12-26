@@ -15,8 +15,6 @@ type RestoreResult struct {
 var restoreSQL = map[string]string{
 	"knowledge": `UPDATE knowledge SET deleted_at = NULL, updated_at = statement_timestamp()
 		WHERE id = $1 AND deleted_at IS NOT NULL RETURNING id::text, deleted_at`,
-	"record": `UPDATE records SET deleted_at = NULL, updated_at = statement_timestamp()
-		WHERE id = $1 AND deleted_at IS NOT NULL RETURNING id::text, deleted_at`,
 	"document": `UPDATE documents SET deleted_at = NULL
 		WHERE id = $1 AND deleted_at IS NOT NULL RETURNING id::text, deleted_at`,
 	"source": `UPDATE sources SET deleted_at = NULL

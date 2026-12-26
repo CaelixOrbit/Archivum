@@ -1,4 +1,4 @@
-// Package source 管理知识和结构化记录的来源信息。
+// Package source 管理知识的来源信息。
 package source
 
 import (

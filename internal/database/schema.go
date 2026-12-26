@@ -36,11 +36,9 @@ const visibleRelations = `
 			(1, 'documents', '归档的原始文件信息及其解析正文'),
 			(2, 'knowledge', '可编辑的文本知识正文'),
 			(3, 'knowledge_versions', '文本知识的历史版本完整快照'),
-			(4, 'records', '结构化记录'),
-			(5, 'sources', '知识和结构化记录的来源'),
-			(6, 'knowledge_sources', '知识与来源的引用关系'),
-			(7, 'record_sources', '结构化记录与来源的引用关系'),
-			(8, 'chunks', '知识和文件的检索分块')
+			(4, 'sources', '知识的来源'),
+			(5, 'knowledge_sources', '知识与来源的引用关系'),
+			(6, 'chunks', '知识和文件的检索分块')
 	), visible AS (
 		SELECT c.oid, a.sort_order, a.name,
 		       COALESCE(pg_catalog.obj_description(c.oid, 'pg_class'), a.fallback) AS description
@@ -53,7 +51,7 @@ const visibleRelations = `
 	)
 `
 
-// trash 是查询时生成的回收站摘要，仅在四个来源表都可读时公开。
+// trash 是查询时生成的回收站摘要，仅在知识、文件和来源表都可读时公开。
 const trashDescription = "回收站摘要，仅供查询"
 
 // Relations 按公开顺序列出可查询对象。指定名称时只查找该对象。
@@ -62,9 +60,9 @@ func Relations(ctx context.Context, pool *pgxpool.Pool, name *string) ([]Relatio
 		SELECT name, description FROM (
 			SELECT sort_order, name, description FROM visible
 			UNION ALL
-			SELECT 9, 'trash', $2::text FROM visible
-			WHERE name IN ('knowledge', 'documents', 'records', 'sources')
-			HAVING count(*) = 4
+			SELECT 7, 'trash', $2::text FROM visible
+			WHERE name IN ('knowledge', 'documents', 'sources')
+			HAVING count(*) = 3
 		) AS directory
 		WHERE $1::text IS NULL OR name = $1
 		ORDER BY sort_order`, name, trashDescription)
@@ -78,7 +76,7 @@ func Relations(ctx context.Context, pool *pgxpool.Pool, name *string) ([]Relatio
 func Columns(ctx context.Context, pool *pgxpool.Pool, name string) ([]Column, error) {
 	if name == "trash" {
 		return []Column{
-			{Name: "type", Type: "text", Description: "对象类型", Enum: []string{"document", "knowledge", "record", "source"}},
+			{Name: "type", Type: "text", Description: "对象类型", Enum: []string{"document", "knowledge", "source"}},
 			{Name: "id", Type: "uuid", Description: "已删除对象的 ID"},
 			{Name: "title", Type: "text", Description: "标题或原始文件名", Nullable: true},
 			{Name: "deleted_at", Type: "timestamp with time zone", Description: "软删除时间"},

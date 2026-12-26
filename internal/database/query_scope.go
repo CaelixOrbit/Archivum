@@ -7,7 +7,6 @@ import "strings"
 var querySources = map[string]string{
 	"documents": "SELECT * FROM public.documents WHERE deleted_at IS NULL",
 	"knowledge": "SELECT * FROM public.knowledge WHERE deleted_at IS NULL",
-	"records":   "SELECT * FROM public.records WHERE deleted_at IS NULL",
 	"knowledge_versions": `
 		SELECT v.* FROM public.knowledge_versions v
 		JOIN public.knowledge k ON k.id = v.knowledge_id
@@ -23,11 +22,6 @@ var querySources = map[string]string{
 		JOIN public.knowledge k ON k.id = ks.knowledge_id
 		JOIN public.sources s ON s.id = ks.source_id
 		WHERE k.deleted_at IS NULL AND s.deleted_at IS NULL`,
-	"record_sources": `
-		SELECT rs.* FROM public.record_sources rs
-		JOIN public.records r ON r.id = rs.record_id
-		JOIN public.sources s ON s.id = rs.source_id
-		WHERE r.deleted_at IS NULL AND s.deleted_at IS NULL`,
 	"chunks": `
 		SELECT c.* FROM public.chunks c
 		WHERE EXISTS (SELECT 1 FROM public.knowledge k WHERE k.id = c.knowledge_id AND k.deleted_at IS NULL)
@@ -35,7 +29,6 @@ var querySources = map[string]string{
 	"trash": `
 		SELECT 'document' AS type, id, filename AS title, deleted_at FROM public.documents WHERE deleted_at IS NOT NULL
 		UNION ALL SELECT 'knowledge', id, title, deleted_at FROM public.knowledge WHERE deleted_at IS NOT NULL
-		UNION ALL SELECT 'record', id, title, deleted_at FROM public.records WHERE deleted_at IS NOT NULL
 		UNION ALL SELECT 'source', id, title, deleted_at FROM public.sources WHERE deleted_at IS NOT NULL`,
 }
 

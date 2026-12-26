@@ -44,17 +44,21 @@ func registerDelete(server *mcp.Server, pool *pgxpool.Pool) {
 		}
 		result, err := trash.Delete(ctx, pool, target)
 		if err != nil {
-			return deleteError(err), nil
+			return trashError(err, "数据不存在或已在回收站", "没有删除该数据的权限", "移入回收站失败"), nil
 		}
-		data, err := json.Marshal(result)
-		if err != nil {
-			return toolError("internal_error", "无法编码软删除结果"), nil
-		}
-		return &mcp.CallToolResult{
-			StructuredContent: json.RawMessage(data),
-			Content:           []mcp.Content{&mcp.TextContent{Text: string(data)}},
-		}, nil
+		return trashResult(result, "软删除"), nil
 	})
+}
+
+func trashResult(result any, action string) *mcp.CallToolResult {
+	data, err := json.Marshal(result)
+	if err != nil {
+		return toolError("internal_error", "无法编码"+action+"结果")
+	}
+	return &mcp.CallToolResult{
+		StructuredContent: json.RawMessage(data),
+		Content:           []mcp.Content{&mcp.TextContent{Text: string(data)}},
+	}
 }
 
 func parseTrashTarget(args json.RawMessage) (trash.Target, bool) {
@@ -65,10 +69,10 @@ func parseTrashTarget(args json.RawMessage) (trash.Target, bool) {
 	return target, err == nil && target.Type != "" && target.ID != ""
 }
 
-func deleteError(err error) *mcp.CallToolResult {
+func trashError(err error, notFound, forbidden, failed string) *mcp.CallToolResult {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return toolError("not_found", "数据不存在或已在回收站")
+		return toolError("not_found", notFound)
 	case errors.Is(err, trash.ErrInvalidType):
 		return toolError("invalid_argument", trash.ErrInvalidType.Error())
 	}
@@ -78,8 +82,8 @@ func deleteError(err error) *mcp.CallToolResult {
 		case "22P02", "22021":
 			return toolError("invalid_argument", "请提供有效的 ID")
 		case "42501":
-			return toolError("forbidden", "没有删除该数据的权限")
+			return toolError("forbidden", forbidden)
 		}
 	}
-	return toolError("internal_error", "移入回收站失败")
+	return toolError("internal_error", failed)
 }

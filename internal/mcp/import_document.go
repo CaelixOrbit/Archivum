@@ -14,11 +14,11 @@ import (
 func registerImportDocument(server *mcp.Server, pool *pgxpool.Pool, storageRoot string) {
 	server.AddTool(&mcp.Tool{
 		Name:        "import_document",
-		Description: "归档一份本地原始文件，可同时附带解析正文。原始文件归档后保持只读不变，存储路径由服务统一分配。若原件内容发生变更，须重新归档为新文件。",
+		Description: "归档一份原始文件，可同时附带解析正文。服务分配存储路径并保存只读副本。若原件内容发生变更，须重新归档为新文件。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
-				"import_path": {"type": "string", "description": "服务端可读取且获准导入的本地文件路径。未授权返回 forbidden，不存在返回 not_found"},
+				"import_path": {"type": "string", "description": "服务进程可读取的普通文件路径，不支持 HTTP 下载。文件不存在返回 not_found，无权限或非普通文件返回 forbidden"},
 				"content": {"type": "string", "description": "完整解析正文，须与 content_format 同时提供。尚未解析时三个解析字段一并省略"},
 				"content_format": {"type": "string", "description": "解析正文格式，须与 content 同时提供"},
 				"extracted_at": {"type": "string", "format": "date-time", "description": "解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间"},

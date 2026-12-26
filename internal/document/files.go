@@ -10,53 +10,6 @@ import (
 	"strings"
 )
 
-var (
-	ErrForbidden = errors.New("只能导入有权读取的本地普通文件")
-	ErrNotFound  = errors.New("导入文件不存在")
-)
-
-// openSource 在打开前排除目录和特殊文件，并在读取前核对实际打开的文件。
-func openSource(path string) (*os.File, error) {
-	if path == "" || strings.HasPrefix(path, `\\`) || strings.HasPrefix(path, "//") || strings.Contains(path, "://") {
-		return nil, ErrForbidden
-	}
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return nil, ErrForbidden
-	}
-	root := filepath.VolumeName(abs) + string(filepath.Separator)
-	rel := strings.TrimPrefix(abs, root)
-	if !filepath.IsLocal(rel) {
-		return nil, ErrForbidden
-	}
-	if err := checkVolume(root); err != nil {
-		return nil, err
-	}
-
-	volume, err := os.OpenRoot(root)
-	if err != nil {
-		return nil, err
-	}
-	defer volume.Close()
-	info, err := volume.Lstat(rel)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, ErrForbidden
-	}
-	file, err := volume.Open(rel)
-	if err != nil {
-		return nil, err
-	}
-	opened, err := file.Stat()
-	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
-		file.Close()
-		return nil, ErrForbidden
-	}
-	return file, nil
-}
-
 func fileType(filename string) string {
 	ext := filepath.Ext(filename)
 	if len(ext) <= 1 || ext == filename {

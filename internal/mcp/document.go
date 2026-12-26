@@ -64,12 +64,14 @@ func documentResult(result document.Result, err error) (*mcp.CallToolResult, err
 
 func documentError(err error) *mcp.CallToolResult {
 	switch {
-	case errors.Is(err, document.ErrForbidden), errors.Is(err, os.ErrPermission):
-		return toolError("forbidden", "文件路径不受支持或没有访问权限")
+	case errors.Is(err, document.ErrNotRegular):
+		return toolError("forbidden", document.ErrNotRegular.Error())
+	case errors.Is(err, os.ErrPermission):
+		return toolError("forbidden", "服务进程没有文件访问权限")
 	case errors.Is(err, pgx.ErrNoRows):
 		return toolError("not_found", "已归档的文件不存在或已删除")
 	case errors.Is(err, document.ErrNotFound):
-		return toolError("not_found", "导入文件不存在")
+		return toolError("not_found", document.ErrNotFound.Error())
 	case errors.Is(err, document.ErrCommitUnknown), errors.Is(err, document.ErrCleanup):
 		return toolError("internal_error", err.Error())
 	}

@@ -1,4 +1,4 @@
-// Package document 归档本地原件及其解析正文。
+// Package document 归档原件及其解析正文。
 package document
 
 import (
@@ -14,6 +14,8 @@ import (
 )
 
 var (
+	ErrNotFound      = errors.New("导入文件不存在")
+	ErrNotRegular    = errors.New("只能导入普通文件")
 	ErrCommitUnknown = errors.New("无法确认文件登记结果，已保留归档副本，请核对后再试")
 	ErrCleanup       = errors.New("文件登记失败，归档副本未能清理")
 )
@@ -33,16 +35,23 @@ type Result struct {
 	ExtractedAt *time.Time `json:"extracted_at"`
 }
 
-// Import 复制本地原件并登记文件信息，每次调用都分配独立副本。
+// Import 复制原件并登记文件信息，每次调用都分配独立副本。
 func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath string, in Fields) (result Result, err error) {
-	src, err := openSource(importPath)
+	src, err := os.Open(importPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return Result{}, ErrNotFound
+	}
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrNotFound) {
-			return Result{}, ErrNotFound
-		}
-		return Result{}, ErrForbidden
+		return Result{}, err
 	}
 	defer src.Close()
+	info, err := src.Stat()
+	if err != nil {
+		return Result{}, err
+	}
+	if !info.Mode().IsRegular() {
+		return Result{}, ErrNotRegular
+	}
 
 	if err := os.MkdirAll(storageRoot, 0700); err != nil {
 		return Result{}, err

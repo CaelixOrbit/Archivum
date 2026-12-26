@@ -17,6 +17,7 @@
 | [`delete`](#47-delete) | 将知识、记录、文件或来源移入回收站 |
 | [`restore`](#48-restore) | 从回收站恢复数据 |
 | [`rollback`](#49-rollback) | 用知识的历史快照生成新版本 |
+| [`search_semantic`](#51-search_semantic) | 按含义查找知识或文件中的相关片段 |
 
 ## 2. 通用约定
 
@@ -597,6 +598,62 @@
 ```
 
 v3 的内容及引用关系与 v1 归档时一致，历史保留 v1 和 v2。来源信息及原始文件保持不变。
+
+## 5. 语义检索
+
+### 5.1 search_semantic
+
+按自然语言含义检索有效知识和文件解析正文中的相关片段。适合已知问题或概念但难以确定原文措辞的场景；若需精确关键词、字段筛选或统计，请使用 `query_sql`。模型不可用或索引未就绪时返回 `unavailable`。
+
+#### 输入参数
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `query` | string | 是 | 自然语言查询文本 |
+| `scope` | string | 否 | 检索范围：`knowledge` 仅查知识、`document` 仅查文件、`all` 同时查两者（默认） |
+| `limit` | integer | 否 | 返回的最大片段数，须为正整数；省略时采用服务默认值 |
+
+#### 返回参数
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `model` | string | 本次检索使用的 Embedding 模型名称 |
+| `metric` | string | 相似度评分度量方式 |
+| `hits` | array | 按相关性从高到低排列的片段，无匹配时为 `[]` |
+| `hits[].chunk_id` | string | 分块 ID |
+| `hits[].knowledge_id` | string | 仅命中知识时返回，与 `document_id` 二选一 |
+| `hits[].document_id` | string | 仅命中文件时返回，与 `knowledge_id` 二选一 |
+| `hits[].content` | string | 命中分块的正文 |
+| `hits[].location` | object | 分块在原文中的结构化位置（如页码、章节） |
+| `hits[].score` | number | 相关性分值，含义和数值方向由 `metric` 决定 |
+
+#### 输入示例
+
+```json
+{
+  "query": "哪些数据格式可以表达嵌套结构？",
+  "scope": "document",
+  "limit": 5
+}
+```
+
+#### 返回示例
+
+```json
+{
+  "model": "bge-m3",
+  "metric": "cosine_similarity",
+  "hits": [
+    {
+      "chunk_id": "55555555-5555-4555-8555-555555555555",
+      "document_id": "22222222-2222-4222-8222-222222222222",
+      "content": "JSON 支持嵌套结构，可以用数组组织多条记录。",
+      "location": {"page": 3},
+      "score": 0.89
+    }
+  ]
+}
+```
 
 ## 6. 错误处理
 

@@ -72,6 +72,23 @@ CREATE DATABASE knowledge_db;
 DATABASE_URL=postgres://postgres:YOUR_PASSWORD@localhost:5432/knowledge_db
 ```
 
+### 语义检索（可选）
+
+未设置 `EMBEDDING_MODEL` 时不调用模型，`search_semantic` 返回 `unavailable`，其他工具仍可使用。要启用检索，请先准备支持 OpenAI 兼容 `/embeddings` 接口的服务，在环境变量或 `.env` 中填写以下配置并重启。非空环境变量优先。
+
+| 配置 | 说明 |
+| --- | --- |
+| `EMBEDDING_MODEL` | 服务提供的模型名称，例如 `bge-m3` |
+| `EMBEDDING_BASE_URL` | 默认使用本机 `http://localhost:11434/v1`，不自动切换到云端 |
+| `EMBEDDING_API_KEY` | 仅服务要求认证时填写 |
+| `EMBEDDING_DIMENSIONS` | 仅模型支持指定维度时填写正整数，省略或设为 `0` 时使用模型默认维度 |
+
+**选择远程服务会向该服务发送查询文本以及未删除知识和文件解析正文的分块，包括启用前已入库的当前正文。** 请先确认服务地址和数据范围。
+
+启用后，服务启动时自动补齐索引，写入后在后台更新。每个分块最多 800 个 Unicode 码点，相邻分块的目标重叠长度为 80 个码点。服务地址、模型名、请求维度或实际维度不同的向量分表保存，自动建表需要数据库账户对 `chunks` 所在模式拥有 `CREATE` 权限。
+
+调用 [`search_semantic`](docs/MCP接口设计.md#51-search_semantic) 时传入 `query`，默认同时检索知识与文件，最多返回 5 个片段。模型不可用或索引未就绪时返回 `unavailable`。如需重建当前模型的全部有效向量，执行 `go run . --reindex`，完成后程序退出。
+
 ### 运行
 
 ```bash

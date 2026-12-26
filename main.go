@@ -3,29 +3,46 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
 
 	"archivum/internal/database"
+	"archivum/internal/embedding"
 	"archivum/internal/mcp"
+	"archivum/internal/search"
 
 	"github.com/joho/godotenv"
 )
 
 func main() {
-	if err := run(context.Background()); err != nil {
+	reindex := flag.Bool("reindex", false, "重建当前模型的知识和文件向量，完成后退出")
+	flag.Parse()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, *reindex); err != nil && !errors.Is(err, context.Canceled) {
 		log.Fatal(err)
 	}
 }
 
-func run(ctx context.Context) error {
-	dsn, storageRoot, err := loadConfig()
+func run(ctx context.Context, reindex bool) error {
+	cfg, err := loadConfig()
 	if err != nil {
 		return err
 	}
 
-	pool, err := database.Open(ctx, dsn)
+	client := embedding.New(cfg.embedding)
+	if reindex && client == nil {
+		return errors.New("无法重建向量，请检查 EMBEDDING_MODEL、EMBEDDING_BASE_URL 和 EMBEDDING_DIMENSIONS")
+	}
+
+	pool, err := database.Open(ctx, cfg.dsn)
 	if err != nil {
 		return errors.New("数据库连接失败，请检查 DATABASE_URL 和数据库服务")
 	}
@@ -44,33 +61,72 @@ func run(ctx context.Context) error {
 	}
 	log.Println("[OK] pgvector 版本：", vectorVersion)
 
-	return mcp.Run(ctx, pool, storageRoot)
+	index := search.New(pool, client)
+	if reindex {
+		if err := index.Reindex(ctx); err != nil {
+			return err
+		}
+		log.Println("[OK] 当前模型的向量已重建")
+		return nil
+	}
+
+	if client != nil {
+		// MCP 客户端断开时也要先停止索引任务，再关闭数据库连接池。
+		indexCtx, cancel := context.WithCancel(ctx)
+		var wg sync.WaitGroup
+		wg.Go(func() { index.Run(indexCtx) })
+		defer func() {
+			cancel()
+			wg.Wait()
+		}()
+	} else if cfg.embedding.Model != "" {
+		log.Println("向量服务配置无效，语义检索已停用")
+	}
+	return mcp.Run(ctx, pool, cfg.storageRoot, index)
 }
 
-func loadConfig() (string, string, error) {
-	dsn := os.Getenv("DATABASE_URL")
-	storageRoot := os.Getenv("ARCHIVUM_STORAGE_ROOT")
-	if dsn == "" || storageRoot == "" {
-		config, err := godotenv.Read()
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return "", "", errors.New("无法读取或解析 .env，请检查文件权限和格式")
-		}
-		if dsn == "" {
-			dsn = config["DATABASE_URL"]
-		}
-		if storageRoot == "" {
-			storageRoot = config["ARCHIVUM_STORAGE_ROOT"]
-		}
+type config struct {
+	dsn         string
+	storageRoot string
+	embedding   embedding.Config
+}
+
+func loadConfig() (config, error) {
+	file, err := godotenv.Read()
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return config{}, errors.New("无法读取或解析 .env，请检查文件权限和格式")
 	}
-	if dsn == "" {
-		return "", "", errors.New("请在环境变量或当前目录的 .env 文件中设置 DATABASE_URL")
+	get := func(key string) string {
+		if value := os.Getenv(key); value != "" {
+			return value
+		}
+		return file[key]
 	}
-	if storageRoot == "" {
+
+	cfg := config{dsn: get("DATABASE_URL"), storageRoot: get("ARCHIVUM_STORAGE_ROOT")}
+	if cfg.dsn == "" {
+		return config{}, errors.New("请在环境变量或当前目录的 .env 文件中设置 DATABASE_URL")
+	}
+	if cfg.storageRoot == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", "", errors.New("无法获取用户主目录，请设置 ARCHIVUM_STORAGE_ROOT")
+			return config{}, errors.New("无法获取用户主目录，请设置 ARCHIVUM_STORAGE_ROOT")
 		}
-		storageRoot = filepath.Join(home, "Archivum", "storage")
+		cfg.storageRoot = filepath.Join(home, "Archivum", "storage")
 	}
-	return dsn, storageRoot, nil
+	cfg.embedding = embedding.Config{
+		Model:   strings.TrimSpace(get("EMBEDDING_MODEL")),
+		BaseURL: strings.TrimSpace(get("EMBEDDING_BASE_URL")),
+		APIKey:  get("EMBEDDING_API_KEY"),
+	}
+	if dim := get("EMBEDDING_DIMENSIONS"); cfg.embedding.Model != "" && dim != "" {
+		n, err := strconv.Atoi(dim)
+		if err != nil || n < 0 {
+			log.Println("EMBEDDING_DIMENSIONS 应为非负整数，语义检索已停用")
+			cfg.embedding = embedding.Config{}
+			return cfg, nil
+		}
+		cfg.embedding.Dimensions = n
+	}
+	return cfg, nil
 }

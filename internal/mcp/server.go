@@ -6,13 +6,14 @@ import (
 	"encoding/json"
 
 	"archivum/internal/database"
+	"archivum/internal/search"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Run 独占标准输入和标准输出，直到客户端断开连接。
-func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string) error {
+func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string, index *search.Service) error {
 	server := mcp.NewServer(&mcp.Implementation{Name: "archivum", Version: "0.1.0"}, nil)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_schema",
@@ -37,6 +38,8 @@ func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string) error {
 	registerDelete(server, pool)
 	registerRestore(server, pool)
 	registerRollback(server, pool)
+	registerSearchSemantic(server, index)
+	server.AddReceivingMiddleware(notifyIndex(index))
 	return server.Run(ctx, &mcp.StdioTransport{})
 }
 

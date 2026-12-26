@@ -9,6 +9,7 @@
 | [`get_schema`](#31-get_schema) | 获取可查询的名称、字段及关联关系 |
 | [`query_sql`](#32-query_sql) | 执行只读查询，读取正文、历史版本或回收站摘要 |
 | [`save_knowledge`](#41-save_knowledge) | 新建知识或修改已有知识 |
+| [`save_record`](#42-save_record) | 新建或更新结构化记录 |
 
 ## 2. 通用约定
 
@@ -220,6 +221,49 @@
   "id": "11111111-1111-4111-8111-111111111111",
   "version": 2,
   "updated_at": "2026-12-26T10:00:00+08:00"
+}
+```
+
+### 4.2 save_record
+
+新建一条结构化记录，或更新指定 ID 的已有记录。
+
+#### 输入参数
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | string | 否 | 省略时新建，提供时更新指定记录，目标不存在或已删除返回 `not_found` |
+| `title` | string | 是 | 记录标题 |
+| `record_type` | string | 是 | 记录类型 |
+| `data` | object | 是 | 记录主体数据（JSON 对象），更新时整体替换原值 |
+| `recorded_at` | string | 否 | 实际记录时间。省略时新建取 `null`，更新时省略则保留原值 |
+| `metadata` | object | 否 | 补充元数据，新建默认 `{}`，更新时传入则整体替换，省略则保留原值 |
+
+#### 返回参数
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | string | 记录 ID |
+| `recorded_at` | string 或 null | 实际记录时间，未指定时为 `null` |
+| `updated_at` | string | 本次保存时间 |
+
+#### 输入示例
+
+```json
+{
+  "title": "导出文件设置",
+  "record_type": "technical_parameter",
+  "data": {"format": "CSV", "encoding": "UTF-8"}
+}
+```
+
+#### 返回示例
+
+```json
+{
+  "id": "44444444-4444-4444-8444-444444444444",
+  "recorded_at": null,
+  "updated_at": "2026-12-26T10:01:00+08:00"
 }
 ```
 

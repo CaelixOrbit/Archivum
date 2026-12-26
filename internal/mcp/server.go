@@ -29,6 +29,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool) error {
 	}, getSchema(pool))
 	registerQuerySQL(server, pool)
 	registerSaveKnowledge(server, pool)
+	registerSaveRecord(server, pool)
 	return server.Run(ctx, &mcp.StdioTransport{})
 }
 

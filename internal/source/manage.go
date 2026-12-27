@@ -8,63 +8,84 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrInvalidReference = errors.New("引用操作须为 link 或 unlink，只有 link 可以提供 locator 和 note")
+var (
+	ErrKnowledgeSource = errors.New("操作须为 link 或 unlink，仅 link 可提供 locator 和 note")
+	ErrSourceDocument  = errors.New("操作须为 link 或 unlink，仅 link 可提供 note")
+)
 
-type ManageResult struct {
+type KnowledgeSource struct {
 	Action      string `json:"action"`
-	SourceID    string `json:"source_id"`
 	KnowledgeID string `json:"knowledge_id"`
+	SourceID    string `json:"source_id"`
 }
 
-type ManageInput struct {
-	Action      string
-	SourceID    string
-	KnowledgeID string
-	Locator     *string
-	Note        *string
+type SourceDocument struct {
+	Action     string `json:"action"`
+	SourceID   string `json:"source_id"`
+	DocumentID string `json:"document_id"`
 }
 
-// Manage 仅维护指定引用。link 整体覆盖位置和说明，未提供的字段写入 NULL。
-func Manage(ctx context.Context, pool *pgxpool.Pool, in ManageInput) (ManageResult, error) {
-	if in.Action != "link" && in.Action != "unlink" {
-		return ManageResult{}, ErrInvalidReference
+// ManageKnowledgeSource 维护指定知识引用。link 整体覆盖原文位置和说明。
+func ManageKnowledgeSource(ctx context.Context, pool *pgxpool.Pool, ref KnowledgeSource, locator, note *string) (KnowledgeSource, error) {
+	if ref.Action != "link" && (ref.Action != "unlink" || locator != nil || note != nil) {
+		return KnowledgeSource{}, ErrKnowledgeSource
 	}
-	if in.Action == "unlink" && (in.Locator != nil || in.Note != nil) {
-		return ManageResult{}, ErrInvalidReference
-	}
-
-	result := ManageResult{Action: in.Action}
 	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		// 在事务结束前阻止任一端被并发删除或软删除。
+		// 共享锁阻止任一端在本次写入完成前被删除或软删除。
 		err := tx.QueryRow(ctx, `
-			SELECT s.id::text, k.id::text FROM sources s CROSS JOIN knowledge k
-			WHERE s.id = $1 AND k.id = $2 AND s.deleted_at IS NULL AND k.deleted_at IS NULL
-			FOR SHARE`, in.SourceID, in.KnowledgeID).Scan(&result.SourceID, &result.KnowledgeID)
+			SELECT k.id::text, s.id::text FROM knowledge k CROSS JOIN sources s
+			WHERE k.id = $1 AND s.id = $2 AND k.deleted_at IS NULL AND s.deleted_at IS NULL
+			FOR SHARE`, ref.KnowledgeID, ref.SourceID).Scan(&ref.KnowledgeID, &ref.SourceID)
 		if err != nil {
 			return err
 		}
-		if in.Action == "link" {
-			_, err = tx.Exec(ctx, `
-				INSERT INTO knowledge_sources (source_id, knowledge_id, locator, note)
-				VALUES ($1, $2, $3, $4)
-				ON CONFLICT (knowledge_id, source_id)
-				DO UPDATE SET locator = EXCLUDED.locator, note = EXCLUDED.note`,
-				in.SourceID, in.KnowledgeID, in.Locator, in.Note)
-			return err
+		if ref.Action == "unlink" {
+			return unlink(ctx, tx, "DELETE FROM knowledge_sources WHERE knowledge_id = $1 AND source_id = $2",
+				ref.KnowledgeID, ref.SourceID)
 		}
-		tag, err := tx.Exec(ctx, `
-			DELETE FROM knowledge_sources WHERE source_id = $1 AND knowledge_id = $2`,
-			in.SourceID, in.KnowledgeID)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() == 0 {
-			return pgx.ErrNoRows
-		}
-		return nil
+		_, err = tx.Exec(ctx, `
+			INSERT INTO knowledge_sources (knowledge_id, source_id, locator, note)
+			VALUES ($1, $2, $3, $4)
+			ON CONFLICT (knowledge_id, source_id)
+			DO UPDATE SET locator = EXCLUDED.locator, note = EXCLUDED.note`,
+			ref.KnowledgeID, ref.SourceID, locator, note)
+		return err
 	})
-	if err != nil {
-		return ManageResult{}, err
+	return ref, err
+}
+
+// ManageSourceDocument 维护来源与归档文件的关联。link 覆盖说明，省略时清空。
+func ManageSourceDocument(ctx context.Context, pool *pgxpool.Pool, ref SourceDocument, note *string) (SourceDocument, error) {
+	if ref.Action != "link" && (ref.Action != "unlink" || note != nil) {
+		return SourceDocument{}, ErrSourceDocument
 	}
-	return result, nil
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `
+			SELECT s.id::text, d.id::text FROM sources s CROSS JOIN documents d
+			WHERE s.id = $1 AND d.id = $2 AND s.deleted_at IS NULL AND d.deleted_at IS NULL
+			FOR SHARE`, ref.SourceID, ref.DocumentID).Scan(&ref.SourceID, &ref.DocumentID)
+		if err != nil {
+			return err
+		}
+		if ref.Action == "unlink" {
+			return unlink(ctx, tx, "DELETE FROM source_documents WHERE source_id = $1 AND document_id = $2",
+				ref.SourceID, ref.DocumentID)
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO source_documents (source_id, document_id, note)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (source_id, document_id)
+			DO UPDATE SET note = EXCLUDED.note`,
+			ref.SourceID, ref.DocumentID, note)
+		return err
+	})
+	return ref, err
+}
+
+func unlink(ctx context.Context, tx pgx.Tx, query, firstID, secondID string) error {
+	tag, err := tx.Exec(ctx, query, firstID, secondID)
+	if err == nil && tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return err
 }

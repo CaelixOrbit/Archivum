@@ -38,7 +38,8 @@ const visibleRelations = `
 			(3, 'knowledge_versions', '文本知识的历史版本完整快照'),
 			(4, 'sources', '知识的来源'),
 			(5, 'knowledge_sources', '知识与来源的引用关系'),
-			(6, 'chunks', '知识和文件的检索分块')
+			(6, 'source_documents', '来源与归档文件的关联关系'),
+			(7, 'chunks', '知识和文件的检索分块')
 	), visible AS (
 		SELECT c.oid, a.sort_order, a.name,
 		       COALESCE(pg_catalog.obj_description(c.oid, 'pg_class'), a.fallback) AS description
@@ -60,7 +61,7 @@ func Relations(ctx context.Context, pool *pgxpool.Pool, name *string) ([]Relatio
 		SELECT name, description FROM (
 			SELECT sort_order, name, description FROM visible
 			UNION ALL
-			SELECT 7, 'trash', $2::text FROM visible
+			SELECT 8, 'trash', $2::text FROM visible
 			WHERE name IN ('knowledge', 'documents', 'sources')
 			HAVING count(*) = 3
 		) AS directory

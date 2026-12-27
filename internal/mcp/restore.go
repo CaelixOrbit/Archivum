@@ -13,7 +13,7 @@ import (
 func registerRestore(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "restore",
-		Description: "将回收站中的指定数据恢复为有效状态，使其重新出现在常规查询和语义检索中。知识版本号保持不变，原有的历史版本和引用关系自动恢复可见。",
+		Description: "将回收站中的指定数据恢复为有效状态，使其重新出现在常规查询和检索中。知识版本号保持不变，历史版本重新可见。知识引用和来源与文件的关联在两端均有效时重新可见。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {

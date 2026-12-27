@@ -11,17 +11,17 @@ var querySources = map[string]string{
 		SELECT v.* FROM public.knowledge_versions v
 		JOIN public.knowledge k ON k.id = v.knowledge_id
 		WHERE k.deleted_at IS NULL`,
-	"sources": `
-		SELECT s.id, d.id AS document_id, s.source_type, s.title, s.url,
-		       s.published_at, s.accessed_at, s.metadata, s.created_at, s.deleted_at
-		FROM public.sources s
-		LEFT JOIN public.documents d ON d.id = s.document_id AND d.deleted_at IS NULL
-		WHERE s.deleted_at IS NULL`,
+	"sources": "SELECT * FROM public.sources WHERE deleted_at IS NULL",
 	"knowledge_sources": `
 		SELECT ks.* FROM public.knowledge_sources ks
 		JOIN public.knowledge k ON k.id = ks.knowledge_id
 		JOIN public.sources s ON s.id = ks.source_id
 		WHERE k.deleted_at IS NULL AND s.deleted_at IS NULL`,
+	"source_documents": `
+		SELECT sd.* FROM public.source_documents sd
+		JOIN public.sources s ON s.id = sd.source_id
+		JOIN public.documents d ON d.id = sd.document_id
+		WHERE s.deleted_at IS NULL AND d.deleted_at IS NULL`,
 	"chunks": `
 		SELECT c.* FROM public.chunks c
 		WHERE EXISTS (SELECT 1 FROM public.knowledge k WHERE k.id = c.knowledge_id AND k.deleted_at IS NULL)

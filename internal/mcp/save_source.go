@@ -17,7 +17,7 @@ import (
 func registerSaveSource(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "save_source",
-		Description: "新建或修改来源信息。不提供来源 ID 时创建新来源，提供来源 ID 时仅更新指定字段。来源可关联已归档的原始文件，也可独立保存外部链接及文献信息。",
+		Description: "新建或修改来源信息。不提供来源 ID 时创建新来源，提供来源 ID 时仅更新指定字段。来源可独立保存，使用 manage_knowledge_source 管理知识引用，使用 manage_source_document 关联归档文件。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
@@ -25,7 +25,6 @@ func registerSaveSource(server *mcp.Server, pool *pgxpool.Pool) {
 				"source_type": {"type": "string", "description": "来源类型，如 paper、website、report，更新时省略保留原值"},
 				"title": {"type": "string", "description": "来源标题，新建默认 null，更新时省略保留原值"},
 				"url": {"type": "string", "description": "原始链接，新建默认 null，更新时省略保留原值"},
-				"document_id": {"type": ["string", "null"], "format": "uuid", "description": "关联的原始文件 ID，更新时省略保留原值，显式传 null 解除关联"},
 				"published_at": {"type": "string", "format": "date-time", "description": "来源发布时间，新建默认 null，更新时省略保留原值"},
 				"accessed_at": {"type": "string", "format": "date-time", "description": "来源获取时间，新建默认 null，更新时省略保留原值"},
 				"metadata": {"type": "object", "description": "来源元数据（如作者、DOI），新建默认 {}，更新时传入则整体替换、省略保留原值"}
@@ -38,7 +37,7 @@ func registerSaveSource(server *mcp.Server, pool *pgxpool.Pool) {
 		OutputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
-				"id": {"type": "string", "format": "uuid", "description": "来源 ID，更新来源或建立引用时使用"}
+				"id": {"type": "string", "format": "uuid", "description": "来源 ID，更新来源或建立关联时使用"}
 			},
 			"required": ["id"],
 			"additionalProperties": false
@@ -46,7 +45,7 @@ func registerSaveSource(server *mcp.Server, pool *pgxpool.Pool) {
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		input, ok := parseSource(req.Params.Arguments)
 		if !ok {
-			return toolError("invalid_argument", "新建须提供 source_type，更新须提供 id 和至少一个待修改字段，仅 document_id 可为 null"), nil
+			return toolError("invalid_argument", "新建须提供 source_type，更新须提供 id 和至少一个待修改字段。请通过 manage_knowledge_source 管理知识引用，通过 manage_source_document 关联归档文件"), nil
 		}
 		result, err := source.Save(ctx, pool, input)
 		if err != nil {
@@ -71,7 +70,7 @@ func parseSource(args json.RawMessage) (source.Input, bool) {
 	}
 	text := map[string]any{
 		"id": &in.ID, "source_type": &in.SourceType, "title": &in.Title, "url": &in.URL,
-		"document_id": &in.DocumentID, "published_at": &in.PublishedAt, "accessed_at": &in.AccessedAt,
+		"published_at": &in.PublishedAt, "accessed_at": &in.AccessedAt,
 	}
 	for name, raw := range fields {
 		if name == "metadata" {
@@ -79,10 +78,6 @@ func parseSource(args json.RawMessage) (source.Input, bool) {
 				return in, false
 			}
 			in.Metadata = raw
-			continue
-		}
-		if name == "document_id" && string(raw) == "null" {
-			in.ClearDocument = true
 			continue
 		}
 		dest, ok := text[name]
@@ -98,7 +93,7 @@ func parseSource(args json.RawMessage) (source.Input, bool) {
 
 func saveSourceError(err error) *mcp.CallToolResult {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return toolError("not_found", "来源或关联文件不存在或已删除")
+		return toolError("not_found", "来源不存在或已删除")
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {

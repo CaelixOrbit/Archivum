@@ -33,10 +33,12 @@ func registerImportDocument(server *mcp.Server, pool *pgxpool.Pool, storageRoot 
 			"properties": {
 				"id": {"type": "string", "format": "uuid", "description": "新分配的文件 ID，用于后续查询、更新解析结果或关联来源"},
 				"filename": {"type": "string", "description": "原始文件名"},
+				"storage_path": {"type": "string", "description": "归档副本相对归档根目录的路径"},
+				"absolute_path": {"type": "string", "description": "归档副本在服务所在主机上的绝对路径"},
 				"file_hash": {"type": "string", "description": "原始文件的 SHA-256 哈希值"},
 				"extracted_at": {"type": ["string", "null"], "format": "date-time", "description": "解析完成时间，未提交解析结果时为 null"}
 			},
-			"required": ["id", "filename", "file_hash", "extracted_at"],
+			"required": ["id", "filename", "storage_path", "absolute_path", "file_hash", "extracted_at"],
 			"additionalProperties": false
 		}`),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {

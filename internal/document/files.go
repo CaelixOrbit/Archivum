@@ -7,15 +7,47 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
+	"unicode/utf16"
 )
 
-func fileType(filename string) string {
+func extension(filename string) string {
 	ext := filepath.Ext(filename)
 	if len(ext) <= 1 || ext == filename {
+		return ""
+	}
+	return ext
+}
+
+func fileType(filename string) string {
+	ext := extension(filename)
+	if ext == "" {
 		return "unknown"
 	}
 	return strings.ToLower(ext[1:])
+}
+
+// Go 支持 Windows 长路径，但链接附件的程序可能仍受 MAX_PATH（含终止符）限制。
+func tooLongForWindows(path string) bool {
+	if runtime.GOOS != "windows" {
+		return false
+	}
+	if !filepath.IsAbs(path) {
+		if abs, err := filepath.Abs(path); err == nil {
+			path = abs
+		}
+	}
+	return len(utf16.Encode([]rune(path))) >= 260 || len(utf16.Encode([]rune(filepath.Base(path)))) > 255
+}
+
+func fileError(err error) error {
+	// Windows 的 ERROR_FILENAME_EXCED_RANGE 为 206。
+	if errors.Is(err, syscall.ENAMETOOLONG) || runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(206)) {
+		return ErrPathTooLong
+	}
+	return err
 }
 
 // writeCopy 在一次流式复制中计算文件大小和哈希，成功关闭后再登记。

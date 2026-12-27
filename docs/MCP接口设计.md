@@ -248,7 +248,7 @@
 | `extracted_at` | string | 否 | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间 |
 | `metadata` | object | 否 | 文件元数据，省略时默认 `{}` |
 
-允许文件内容相同的原件分别归档。服务不返回内部归档路径。
+允许文件内容相同的原件分别归档。归档名采用 `原始文件名主干_UUID前8位.扩展名`，冲突时每次多取 4 位，文件名、路径过长时，服务会返回 `invalid_argument`，提示改名后重试。
 
 #### 返回参数
 
@@ -256,6 +256,8 @@
 | --- | --- | --- |
 | `id` | string | 新分配的文件 ID，用于后续查询、更新解析结果或关联来源 |
 | `filename` | string | 原始文件名 |
+| `storage_path` | string | 归档副本相对归档根目录的路径 |
+| `absolute_path` | string | 归档副本在服务所在主机上的绝对路径 |
 | `file_hash` | string | 原始文件的 SHA-256 哈希值 |
 | `extracted_at` | string 或 null | 解析完成时间，未提交解析结果时为 `null` |
 
@@ -271,6 +273,8 @@
 {
   "id": "22222222-2222-4222-8222-222222222222",
   "filename": "数据交换格式.pdf",
+  "storage_path": "数据交换格式_22222222.pdf",
+  "absolute_path": "D:\\Archivum\\storage\\数据交换格式_22222222.pdf",
   "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91",
   "extracted_at": null
 }

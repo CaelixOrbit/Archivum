@@ -64,6 +64,8 @@ func documentResult(result document.Result, err error) (*mcp.CallToolResult, err
 
 func documentError(err error) *mcp.CallToolResult {
 	switch {
+	case errors.Is(err, document.ErrPathTooLong), errors.Is(err, document.ErrNameConflict):
+		return toolError("invalid_argument", err.Error())
 	case errors.Is(err, document.ErrNotRegular):
 		return toolError("forbidden", document.ErrNotRegular.Error())
 	case errors.Is(err, os.ErrPermission):

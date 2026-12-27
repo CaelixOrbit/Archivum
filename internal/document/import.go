@@ -7,6 +7,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -16,6 +18,8 @@ import (
 var (
 	ErrNotFound      = errors.New("导入文件不存在")
 	ErrNotRegular    = errors.New("只能导入普通文件")
+	ErrPathTooLong   = errors.New("文件名或路径过长，请改用更短的文件名或缩短目录路径后重试")
+	ErrNameConflict  = errors.New("使用完整文件 ID 的归档名仍被占用，请改名后重试")
 	ErrCommitUnknown = errors.New("无法确认文件登记结果，已保留归档副本，请核对后再试")
 	ErrCleanup       = errors.New("文件登记失败，归档副本未能清理")
 )
@@ -29,20 +33,25 @@ type Fields struct {
 }
 
 type Result struct {
-	ID          string     `json:"id"`
-	Filename    string     `json:"filename"`
-	FileHash    string     `json:"file_hash"`
-	ExtractedAt *time.Time `json:"extracted_at"`
+	ID           string     `json:"id"`
+	Filename     string     `json:"filename"`
+	StoragePath  string     `json:"storage_path,omitempty"`
+	AbsolutePath string     `json:"absolute_path,omitempty"`
+	FileHash     string     `json:"file_hash"`
+	ExtractedAt  *time.Time `json:"extracted_at"`
 }
 
 // Import 复制原件并登记文件信息，每次调用都分配独立副本。
 func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath string, in Fields) (result Result, err error) {
+	if tooLongForWindows(importPath) {
+		return Result{}, ErrPathTooLong
+	}
 	src, err := os.Open(importPath)
 	if errors.Is(err, os.ErrNotExist) {
 		return Result{}, ErrNotFound
 	}
 	if err != nil {
-		return Result{}, err
+		return Result{}, fileError(err)
 	}
 	defer src.Close()
 	info, err := src.Stat()
@@ -53,14 +62,27 @@ func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath str
 		return Result{}, ErrNotRegular
 	}
 
-	if err := os.MkdirAll(storageRoot, 0700); err != nil {
+	root, err := filepath.Abs(storageRoot)
+	if err != nil {
+		return Result{}, fileError(err)
+	}
+	if tooLongForWindows(root) {
+		return Result{}, ErrPathTooLong
+	}
+	if err := os.MkdirAll(root, 0700); err != nil {
+		return Result{}, fileError(err)
+	}
+	// 先分配 documents.id，复制期间不占用数据库连接。
+	if err := pool.QueryRow(ctx, "SELECT gen_random_uuid()::text").Scan(&result.ID); err != nil {
 		return Result{}, err
 	}
-	// 排他创建服务分配的唯一文件，原始文件名只写入数据库。
-	dst, err := os.CreateTemp(storageRoot, "doc-*")
+	name := filepath.Base(importPath)
+	dst, err := createCopy(ctx, pool, root, name, result.ID)
 	if err != nil {
 		return Result{}, err
 	}
+	result.AbsolutePath = dst.Name()
+	result.StoragePath = filepath.Base(dst.Name())
 	keep := false
 	defer func() {
 		if !keep && removeCopy(dst.Name()) != nil {
@@ -77,15 +99,14 @@ func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath str
 		return Result{}, err
 	}
 	defer tx.Rollback(ctx)
-	name := filepath.Base(importPath)
 	err = tx.QueryRow(ctx, `
-		INSERT INTO documents (filename, file_type, storage_path, file_size, file_hash,
+		INSERT INTO documents (id, filename, file_type, storage_path, file_size, file_hash,
 		                       content, content_format, extracted_at, metadata)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, '{}'::jsonb))
-		RETURNING id::text, filename, file_hash, extracted_at`,
-		name, fileType(name), filepath.Base(dst.Name()), size, hash,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10, '{}'::jsonb))
+		RETURNING filename, file_hash, extracted_at`,
+		result.ID, name, fileType(name), result.StoragePath, size, hash,
 		in.Content, in.ContentFormat, in.ExtractedAt, in.Metadata).
-		Scan(&result.ID, &result.Filename, &result.FileHash, &result.ExtractedAt)
+		Scan(&result.Filename, &result.FileHash, &result.ExtractedAt)
 	if err != nil {
 		return Result{}, err
 	}
@@ -100,4 +121,32 @@ func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath str
 		return Result{}, ErrCommitUnknown
 	}
 	return result, nil
+}
+
+func createCopy(ctx context.Context, pool *pgxpool.Pool, root, name, id string) (*os.File, error) {
+	ext := extension(name)
+	stem := strings.TrimSuffix(name, ext)
+	uuid := strings.ReplaceAll(id, "-", "")
+	for n := 8; n <= len(uuid); n += 4 {
+		filename := stem + "_" + uuid[:n] + ext
+		path := filepath.Join(root, filename)
+		if tooLongForWindows(path) {
+			return nil, ErrPathTooLong
+		}
+		// 原件暂时缺失时也要保留已登记的路径，包括回收站中的文件。
+		var used bool
+		err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM documents WHERE storage_path = $1)", filename).Scan(&used)
+		if err != nil {
+			return nil, err
+		}
+		if used {
+			continue
+		}
+		dst, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if errors.Is(err, os.ErrExist) || errors.Is(err, syscall.EISDIR) {
+			continue
+		}
+		return dst, fileError(err)
+	}
+	return nil, ErrNameConflict
 }

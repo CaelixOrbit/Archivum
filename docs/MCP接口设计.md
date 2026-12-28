@@ -4,21 +4,21 @@
 
 外部 Agent 通过 MCP 查询 Archivum 中的数据、提交变更和检索相关文本。
 
-| 工具 | 用途 |
-| --- | --- |
-| [`get_schema`](#31-get_schema) | 获取可查询的名称、字段及关联关系 |
-| [`query_sql`](#32-query_sql) | 执行只读查询，读取正文、历史版本或回收站摘要 |
-| [`save_knowledge`](#41-save_knowledge) | 新建知识或修改已有知识 |
-| [`import_document`](#42-import_document) | 导入原始文件，可同时提交解析正文 |
-| [`update_document`](#43-update_document) | 更新归档文件解析正文及元数据 |
-| [`save_source`](#44-save_source) | 新建或修改来源 |
-| [`manage_knowledge_source`](#45-manage_knowledge_source) | 建立、更新或解除知识对来源的引用 |
-| [`manage_source_document`](#46-manage_source_document) | 建立、更新或解除来源与归档文件的关联 |
-| [`delete`](#47-delete) | 将知识、归档文件或来源移入回收站 |
-| [`restore`](#48-restore) | 从回收站恢复数据 |
-| [`rollback`](#49-rollback) | 用知识的历史快照生成新版本 |
-| [`search_semantic`](#51-search_semantic) | 按含义查找知识或归档文件中的相关片段 |
-| [`search_keyword`](#52-search_keyword) | 按关键词检索知识正文和归档文件解析正文 |
+| 工具                                                     | 用途                                         |
+| -------------------------------------------------------- | -------------------------------------------- |
+| [`get_schema`](#31-get_schema)                           | 获取可查询的名称、字段及关联关系             |
+| [`query_sql`](#32-query_sql)                             | 执行只读查询，读取正文、历史版本或回收站摘要 |
+| [`save_knowledge`](#41-save_knowledge)                   | 新建知识或修改已有知识                       |
+| [`import_document`](#42-import_document)                 | 导入原始文件，可同时提交解析正文             |
+| [`update_document`](#43-update_document)                 | 更新归档文件解析正文及元数据                 |
+| [`save_source`](#44-save_source)                         | 新建或修改来源                               |
+| [`manage_knowledge_source`](#45-manage_knowledge_source) | 建立、更新或解除知识对来源的引用             |
+| [`manage_source_document`](#46-manage_source_document)   | 建立、更新或解除来源与归档文件的关联         |
+| [`delete`](#47-delete)                                   | 将知识、归档文件或来源移入回收站             |
+| [`restore`](#48-restore)                                 | 从回收站恢复数据                             |
+| [`rollback`](#49-rollback)                               | 用知识的历史快照生成新版本                   |
+| [`search_semantic`](#51-search_semantic)                 | 按含义查找知识或归档文件中的相关片段         |
+| [`search_keyword`](#52-search_keyword)                   | 按关键词检索知识正文和归档文件解析正文       |
 
 ## 2. 通用约定
 
@@ -40,30 +40,30 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `name` | string | 否 | 省略时返回可查询的表目录，指定名称时返回详情。名称不存在或未公开时返回 `not_found` |
+| 参数   | 类型   | 必填 | 说明                                                                               |
+| ------ | ------ | ---- | ---------------------------------------------------------------------------------- |
+| `name` | string | 否   | 省略时返回可查询的表目录，指定名称时返回详情。名称不存在或未公开时返回 `not_found` |
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `relations` | array | 仅目录模式返回，列出所有可查询的表或视图 |
-| `relations[].name` | string | SQL 中可使用的表名或视图名 |
-| `relations[].description` | string | 该表或视图的数据用途 |
-| `name` | string | 仅详情模式返回，当前表名或视图名 |
-| `description` | string | 仅详情模式返回，该表或视图的数据用途 |
-| `columns` | array | 仅详情模式返回，字段定义列表 |
-| `columns[].name` | string | 字段名 |
-| `columns[].type` | string | 数据库字段类型 |
-| `columns[].description` | string | 字段含义 |
-| `columns[].nullable` | boolean | 是否允许为 `null` |
-| `columns[].enum` | array | 仅枚举字段返回，列出可选值 |
-| `links` | array | 仅详情模式返回，关联关系列表，无关联时为 `[]` |
-| `links[].from_relation` | string | 引用方的表名或视图名 |
-| `links[].from_column` | string | 引用方字段名 |
-| `links[].to_relation` | string | 被引用方的表名或视图名 |
-| `links[].to_column` | string | 被引用方字段名 |
+| 字段                      | 类型    | 说明                                          |
+| ------------------------- | ------- | --------------------------------------------- |
+| `relations`               | array   | 仅目录模式返回，列出所有可查询的表或视图      |
+| `relations[].name`        | string  | SQL 中可使用的表名或视图名                    |
+| `relations[].description` | string  | 该表或视图的数据用途                          |
+| `name`                    | string  | 仅详情模式返回，当前表名或视图名              |
+| `description`             | string  | 仅详情模式返回，该表或视图的数据用途          |
+| `columns`                 | array   | 仅详情模式返回，字段定义列表                  |
+| `columns[].name`          | string  | 字段名                                        |
+| `columns[].type`          | string  | 数据库字段类型                                |
+| `columns[].description`   | string  | 字段含义                                      |
+| `columns[].nullable`      | boolean | 是否允许为 `null`                             |
+| `columns[].enum`          | array   | 仅枚举字段返回，列出可选值                    |
+| `links`                   | array   | 仅详情模式返回，关联关系列表，无关联时为 `[]` |
+| `links[].from_relation`   | string  | 引用方的表名或视图名                          |
+| `links[].from_column`     | string  | 引用方字段名                                  |
+| `links[].to_relation`     | string  | 被引用方的表名或视图名                        |
+| `links[].to_column`       | string  | 被引用方字段名                                |
 
 #### 输入示例（目录）
 
@@ -129,20 +129,20 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `sql` | string | 是 | 单条只读查询，使用 `$1`、`$2` 等占位符传值 |
-| `params` | array | 否 | 按占位符顺序传入的参数值列表，默认 `[]` |
+| 参数     | 类型   | 必填 | 说明                                       |
+| -------- | ------ | ---- | ------------------------------------------ |
+| `sql`    | string | 是   | 单条只读查询，使用 `$1`、`$2` 等占位符传值 |
+| `params` | array  | 否   | 按占位符顺序传入的参数值列表，默认 `[]`    |
 
 仅允许访问已公开的数据和允许调用的函数。多条语句、事务控制和带写入副作用的调用会被拒绝。权限不足返回 `forbidden`，执行超时返回 `timeout`。
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `columns` | array | 结果列名列表，顺序与查询输出一致 |
-| `rows` | array | 结果行列表，无匹配时为 `[]` |
-| `rows[]` | array | 单行数据数组，顺序与 `columns` 一致，数据库空值返回 `null` |
+| 字段      | 类型  | 说明                                                       |
+| --------- | ----- | ---------------------------------------------------------- |
+| `columns` | array | 结果列名列表，顺序与查询输出一致                           |
+| `rows`    | array | 结果行列表，无匹配时为 `[]`                                |
+| `rows[]`  | array | 单行数据数组，顺序与 `columns` 一致，数据库空值返回 `null` |
 
 #### 输入示例
 
@@ -179,15 +179,15 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `id` | string | 更新时必填 | 省略时新建知识，提供时更新指定知识，目标不存在或已删除时返回 `not_found` |
-| `title` | string | 新建时必填 | 知识标题 |
-| `content` | string | 新建时必填 | 完整正文，更新时整体替换原正文 |
-| `content_format` | string | 否 | 正文格式，新建时默认 `markdown` |
-| `category` | string | 新建时必填 | 知识分类 |
-| `metadata` | object | 否 | 完整元数据，新建时默认 `{}`，更新时整体替换用户元数据。`missing_references` 由系统维护，传入该键无效 |
-| `change_description` | string | 否 | 仅更新时记录修改说明，省略时为 `null` |
+| 参数                 | 类型   | 必填       | 说明                                                                                                 |
+| -------------------- | ------ | ---------- | ---------------------------------------------------------------------------------------------------- |
+| `id`                 | string | 更新时必填 | 省略时新建知识，提供时更新指定知识，目标不存在或已删除时返回 `not_found`                             |
+| `title`              | string | 新建时必填 | 知识标题                                                                                             |
+| `content`            | string | 新建时必填 | 完整正文，更新时整体替换原正文                                                                       |
+| `content_format`     | string | 否         | 正文格式，新建时默认 `markdown`                                                                      |
+| `category`           | string | 新建时必填 | 知识分类                                                                                             |
+| `metadata`           | object | 否         | 完整元数据，新建时默认 `{}`，更新时整体替换用户元数据。`missing_references` 由系统维护，传入该键无效 |
+| `change_description` | string | 否         | 仅更新时记录修改说明，省略时为 `null`                                                                |
 
 更新时仅修改提供的字段，未提供的字段保持原值。至少需要提供一个待修改字段。即使传入 `metadata: {}` 清空用户元数据，系统仍保留原有的 `missing_references`。
 
@@ -197,11 +197,11 @@
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | string | 知识 ID |
-| `version` | integer | 保存后的版本号，每次更新递增 1 |
-| `updated_at` | string | 本次保存时间 |
+| 字段         | 类型    | 说明                           |
+| ------------ | ------- | ------------------------------ |
+| `id`         | string  | 知识 ID                        |
+| `version`    | integer | 保存后的版本号，每次更新递增 1 |
+| `updated_at` | string  | 本次保存时间                   |
 
 #### 输入示例（新建知识）
 
@@ -251,26 +251,26 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `import_path` | string | 是 | 原始文件路径，须指向服务进程可读取的普通文件，不支持 HTTP 下载。原始文件不存在返回 `not_found`，无权限或非普通文件返回 `forbidden` |
-| `content` | string | 否 | 完整解析正文，须与 `content_format` 同时提供。尚未解析时三个解析字段一并省略 |
-| `content_format` | string | 否 | 解析正文格式，须与 `content` 同时提供 |
-| `extracted_at` | string | 否 | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间 |
-| `metadata` | object | 否 | 归档文件元数据，省略时默认 `{}` |
+| 参数             | 类型   | 必填 | 说明                                                                                                                               |
+| ---------------- | ------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `import_path`    | string | 是   | 原始文件路径，须指向服务进程可读取的普通文件，不支持 HTTP 下载。原始文件不存在返回 `not_found`，无权限或非普通文件返回 `forbidden` |
+| `content`        | string | 否   | 完整解析正文，须与 `content_format` 同时提供。尚未解析时三个解析字段一并省略                                                       |
+| `content_format` | string | 否   | 解析正文格式，须与 `content` 同时提供                                                                                              |
+| `extracted_at`   | string | 否   | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间                                                                       |
+| `metadata`       | object | 否   | 归档文件元数据，省略时默认 `{}`                                                                                                    |
 
 内容相同的原始文件可以分别导入。归档文件名采用 `原始文件名主干_UUID前8位.扩展名`，冲突时每次多取 4 位。文件名或路径过长时，服务会返回 `invalid_argument`，提示改名后重试。
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | string | 新分配的归档文件 ID，用于后续查询、更新解析结果或关联来源 |
-| `filename` | string | 原始文件名 |
-| `storage_path` | string | 归档文件相对归档根目录的路径 |
-| `absolute_path` | string | 归档文件在服务所在主机上的绝对路径 |
-| `file_hash` | string | 归档文件的 SHA-256 哈希值 |
-| `extracted_at` | string 或 null | 解析完成时间，未提交解析结果时为 `null` |
+| 字段            | 类型           | 说明                                                      |
+| --------------- | -------------- | --------------------------------------------------------- |
+| `id`            | string         | 新分配的归档文件 ID，用于后续查询、更新解析结果或关联来源 |
+| `filename`      | string         | 原始文件名                                                |
+| `storage_path`  | string         | 归档文件相对归档根目录的路径                              |
+| `absolute_path` | string         | 归档文件在服务所在主机上的绝对路径                        |
+| `file_hash`     | string         | 归档文件的 SHA-256 哈希值                                 |
+| `extracted_at`  | string 或 null | 解析完成时间，未提交解析结果时为 `null`                   |
 
 #### 输入示例
 
@@ -297,23 +297,23 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `id` | string | 是 | 归档文件 ID，不存在或已删除时返回 `not_found` |
-| `content` | string | 否 | 完整解析正文，须与 `content_format` 同时提供，省略时保留原解析结果 |
-| `content_format` | string | 否 | 解析正文格式，须与 `content` 同时提供，省略时保留原值 |
-| `extracted_at` | string | 否 | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间 |
-| `metadata` | object | 否 | 归档文件元数据，传入时整体替换，省略时保留原值 |
+| 参数             | 类型   | 必填 | 说明                                                               |
+| ---------------- | ------ | ---- | ------------------------------------------------------------------ |
+| `id`             | string | 是   | 归档文件 ID，不存在或已删除时返回 `not_found`                      |
+| `content`        | string | 否   | 完整解析正文，须与 `content_format` 同时提供，省略时保留原解析结果 |
+| `content_format` | string | 否   | 解析正文格式，须与 `content` 同时提供，省略时保留原值              |
+| `extracted_at`   | string | 否   | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间       |
+| `metadata`       | object | 否   | 归档文件元数据，传入时整体替换，省略时保留原值                     |
 
 至少提供解析正文（`content` + `content_format`）或 `metadata` 之一，否则返回 `invalid_argument`。
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | string | 归档文件 ID |
-| `filename` | string | 原始文件名 |
-| `file_hash` | string | 归档文件的 SHA-256 哈希值 |
+| 字段           | 类型           | 说明                                      |
+| -------------- | -------------- | ----------------------------------------- |
+| `id`           | string         | 归档文件 ID                               |
+| `filename`     | string         | 原始文件名                                |
+| `file_hash`    | string         | 归档文件的 SHA-256 哈希值                 |
 | `extracted_at` | string 或 null | 解析完成时间，未提交过解析结果时为 `null` |
 
 #### 输入示例
@@ -344,22 +344,22 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `id` | string | 更新时必填 | 来源 ID，省略时新建来源，提供时更新指定来源，不存在或已删除返回 `not_found` |
-| `source_type` | string | 新建时必填 | 来源类型，如 `paper`、`website`、`report`，更新时省略保留原值 |
-| `title` | string | 否 | 来源标题，新建默认 `null`，更新时省略保留原值 |
-| `url` | string | 否 | 原始链接，新建默认 `null`，更新时省略保留原值 |
-| `published_at` | string | 否 | 来源发布时间，新建默认 `null`，更新时省略保留原值 |
-| `accessed_at` | string | 否 | 来源获取时间，新建默认 `null`，更新时省略保留原值 |
-| `metadata` | object | 否 | 来源元数据（如作者、DOI），新建默认 `{}`，更新时传入则整体替换、省略保留原值 |
+| 参数           | 类型   | 必填       | 说明                                                                         |
+| -------------- | ------ | ---------- | ---------------------------------------------------------------------------- |
+| `id`           | string | 更新时必填 | 来源 ID，省略时新建来源，提供时更新指定来源，不存在或已删除返回 `not_found`  |
+| `source_type`  | string | 新建时必填 | 来源类型，如 `paper`、`website`、`report`，更新时省略保留原值                |
+| `title`        | string | 否         | 来源标题，新建默认 `null`，更新时省略保留原值                                |
+| `url`          | string | 否         | 原始链接，新建默认 `null`，更新时省略保留原值                                |
+| `published_at` | string | 否         | 来源发布时间，新建默认 `null`，更新时省略保留原值                            |
+| `accessed_at`  | string | 否         | 来源获取时间，新建默认 `null`，更新时省略保留原值                            |
+| `metadata`     | object | 否         | 来源元数据（如作者、DOI），新建默认 `{}`，更新时传入则整体替换、省略保留原值 |
 
 更新时仅修改提供的字段，未提供的字段保持原值。至少需要提供一个待修改字段。
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
+| 字段 | 类型   | 说明                              |
+| ---- | ------ | --------------------------------- |
 | `id` | string | 来源 ID，更新来源或建立关联时使用 |
 
 #### 输入示例
@@ -385,24 +385,24 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `action` | string | 是 | `link` 建立或覆盖关联，`unlink` 解除关联 |
-| `source_id` | string | 是 | 来源 ID，不存在或已删除返回 `not_found` |
-| `knowledge_id` | string | 是 | 知识 ID，不存在或已删除返回 `not_found` |
-| `locator` | string | 否 | 仅 `link` 使用。记录页码、章节等原文位置，多处位置请合并填写 |
-| `note` | string | 否 | 仅 `link` 使用。填写引用说明 |
+| 参数           | 类型   | 必填 | 说明                                                         |
+| -------------- | ------ | ---- | ------------------------------------------------------------ |
+| `action`       | string | 是   | `link` 建立或覆盖关联，`unlink` 解除关联                     |
+| `source_id`    | string | 是   | 来源 ID，不存在或已删除返回 `not_found`                      |
+| `knowledge_id` | string | 是   | 知识 ID，不存在或已删除返回 `not_found`                      |
+| `locator`      | string | 否   | 仅 `link` 使用。记录页码、章节等原文位置，多处位置请合并填写 |
+| `note`         | string | 否   | 仅 `link` 使用。填写引用说明                                 |
 
 - 同一篇知识与同一来源之间最多有一条引用。重复 `link` 会整体替换 `locator` 和 `note`，省略的字段清空为 `null`。
 - `unlink` 仅解除指定引用，保留知识和来源，引用不存在时返回 `not_found`。此时不能传 `locator` 或 `note`。
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `action` | string | 本次执行的操作类型（`link` 或 `unlink`） |
-| `source_id` | string | 来源 ID |
-| `knowledge_id` | string | 知识 ID |
+| 字段           | 类型   | 说明                                     |
+| -------------- | ------ | ---------------------------------------- |
+| `action`       | string | 本次执行的操作类型（`link` 或 `unlink`） |
+| `source_id`    | string | 来源 ID                                  |
+| `knowledge_id` | string | 知识 ID                                  |
 
 #### 输入示例（建立引用）
 
@@ -451,23 +451,23 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `action` | string | 是 | `link` 建立或覆盖关联，`unlink` 解除关联 |
-| `source_id` | string | 是 | 来源 ID，不存在或已删除返回 `not_found` |
-| `document_id` | string | 是 | 归档文件 ID，不存在或已删除返回 `not_found` |
-| `note` | string | 否 | 仅 `link` 使用。填写归档文件的关联说明 |
+| 参数          | 类型   | 必填 | 说明                                        |
+| ------------- | ------ | ---- | ------------------------------------------- |
+| `action`      | string | 是   | `link` 建立或覆盖关联，`unlink` 解除关联    |
+| `source_id`   | string | 是   | 来源 ID，不存在或已删除返回 `not_found`     |
+| `document_id` | string | 是   | 归档文件 ID，不存在或已删除返回 `not_found` |
+| `note`        | string | 否   | 仅 `link` 使用。填写归档文件的关联说明      |
 
 - 同一来源与同一份归档文件之间最多有一条关联。重复 `link` 会覆盖 `note`，省略时清空为 `null`。
 - `unlink` 仅解除指定关联，保留来源和归档文件，关联不存在时返回 `not_found`。此时不能传 `note`。
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `action` | string | 本次执行的操作类型（`link` 或 `unlink`） |
-| `source_id` | string | 来源 ID |
-| `document_id` | string | 归档文件 ID |
+| 字段          | 类型   | 说明                                     |
+| ------------- | ------ | ---------------------------------------- |
+| `action`      | string | 本次执行的操作类型（`link` 或 `unlink`） |
+| `source_id`   | string | 来源 ID                                  |
+| `document_id` | string | 归档文件 ID                              |
 
 #### 输入示例（关联归档文件）
 
@@ -496,18 +496,18 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `type` | string | 是 | 数据类型：`knowledge`、`document` 或 `source` |
-| `id` | string | 是 | 待删除的 ID，不存在或已在回收站时返回 `not_found` |
+| 参数   | 类型   | 必填 | 说明                                              |
+| ------ | ------ | ---- | ------------------------------------------------- |
+| `type` | string | 是   | 数据类型：`knowledge`、`document` 或 `source`     |
+| `id`   | string | 是   | 待删除的 ID，不存在或已在回收站时返回 `not_found` |
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `type` | string | 已移入回收站的数据类型 |
-| `id` | string | 已移入回收站的 ID |
-| `deleted_at` | string | 软删除时间 |
+| 字段         | 类型   | 说明                   |
+| ------------ | ------ | ---------------------- |
+| `type`       | string | 已移入回收站的数据类型 |
+| `id`         | string | 已移入回收站的 ID      |
+| `deleted_at` | string | 软删除时间             |
 
 #### 输入示例
 
@@ -534,18 +534,18 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `type` | string | 是 | 数据类型：`knowledge`、`document` 或 `source` |
-| `id` | string | 是 | 回收站中对象的 ID，未删除或不存在时返回 `not_found` |
+| 参数   | 类型   | 必填 | 说明                                                |
+| ------ | ------ | ---- | --------------------------------------------------- |
+| `type` | string | 是   | 数据类型：`knowledge`、`document` 或 `source`       |
+| `id`   | string | 是   | 回收站中对象的 ID，未删除或不存在时返回 `not_found` |
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `type` | string | 已恢复的数据类型 |
-| `id` | string | 已恢复的 ID |
-| `deleted_at` | null | 删除标记已清除，固定为 `null` |
+| 字段         | 类型   | 说明                          |
+| ------------ | ------ | ----------------------------- |
+| `type`       | string | 已恢复的数据类型              |
+| `id`         | string | 已恢复的 ID                   |
+| `deleted_at` | null   | 删除标记已清除，固定为 `null` |
 
 #### 输入示例
 
@@ -572,19 +572,19 @@
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `id` | string | 是 | 知识 ID，已删除的知识须先调用 `restore` |
-| `version` | integer | 是 | 目标历史版本号。快照不存在时返回 `not_found`，当前内容保持不变 |
-| `change_description` | string | 否 | 回退原因，省略时为 `null` |
+| 参数                 | 类型    | 必填 | 说明                                                           |
+| -------------------- | ------- | ---- | -------------------------------------------------------------- |
+| `id`                 | string  | 是   | 知识 ID，已删除的知识须先调用 `restore`                        |
+| `version`            | integer | 是   | 目标历史版本号。快照不存在时返回 `not_found`，当前内容保持不变 |
+| `change_description` | string  | 否   | 回退原因，省略时为 `null`                                      |
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `id` | string | 知识 ID |
-| `version` | integer | 回退后生成的新版本号 |
-| `updated_at` | string | 本次回退时间 |
+| 字段         | 类型    | 说明                 |
+| ------------ | ------- | -------------------- |
+| `id`         | string  | 知识 ID              |
+| `version`    | integer | 回退后生成的新版本号 |
+| `updated_at` | string  | 本次回退时间         |
 
 #### 输入示例
 
@@ -624,25 +624,25 @@ v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `query` | string | 是 | 自然语言查询文本 |
-| `scope` | string | 否 | 检索范围：`knowledge` 仅查知识、`document` 仅查归档文件、`all` 同时查两者（默认） |
-| `limit` | integer | 否 | 返回的最大片段数，须为正整数，默认 `5` |
+| 参数    | 类型    | 必填 | 说明                                                                              |
+| ------- | ------- | ---- | --------------------------------------------------------------------------------- |
+| `query` | string  | 是   | 自然语言查询文本                                                                  |
+| `scope` | string  | 否   | 检索范围：`knowledge` 仅查知识、`document` 仅查归档文件、`all` 同时查两者（默认） |
+| `limit` | integer | 否   | 返回的最大片段数，须为正整数，默认 `5`                                            |
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `model` | string | 本次检索使用的 Embedding 模型名称 |
-| `metric` | string | 相似度评分度量方式 |
-| `hits` | array | 按相关性从高到低排列的片段，无匹配时为 `[]` |
-| `hits[].chunk_id` | string | 分块 ID |
-| `hits[].knowledge_id` | string | 仅命中知识时返回，与 `document_id` 二选一 |
-| `hits[].document_id` | string | 仅命中归档文件时返回，与 `knowledge_id` 二选一 |
-| `hits[].content` | string | 命中分块的正文 |
-| `hits[].location` | object | 分块在原文中的结构化位置（如页码、章节） |
-| `hits[].score` | number | 相关性分值，含义和数值方向由 `metric` 决定 |
+| 字段                  | 类型   | 说明                                           |
+| --------------------- | ------ | ---------------------------------------------- |
+| `model`               | string | 本次检索使用的 Embedding 模型名称              |
+| `metric`              | string | 相似度评分度量方式                             |
+| `hits`                | array  | 按相关性从高到低排列的片段，无匹配时为 `[]`    |
+| `hits[].chunk_id`     | string | 分块 ID                                        |
+| `hits[].knowledge_id` | string | 仅命中知识时返回，与 `document_id` 二选一      |
+| `hits[].document_id`  | string | 仅命中归档文件时返回，与 `knowledge_id` 二选一 |
+| `hits[].content`      | string | 命中分块的正文                                 |
+| `hits[].location`     | object | 分块在原文中的结构化位置（如页码、章节）       |
+| `hits[].score`        | number | 相关性分值，含义和数值方向由 `metric` 决定     |
 
 #### 输入示例
 
@@ -678,26 +678,26 @@ v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来
 
 #### 输入参数
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `query` | string | 是 | 查询文本，用空格、换行等空白分隔关键词 |
-| `scope` | string | 否 | `knowledge` 仅查知识，`document` 仅查归档文件，默认 `all` 同时查询两者 |
-| `limit` | integer | 否 | 返回的最大片段数，须为正整数，默认 `5` |
+| 参数    | 类型    | 必填 | 说明                                                                   |
+| ------- | ------- | ---- | ---------------------------------------------------------------------- |
+| `query` | string  | 是   | 查询文本，用空格、换行等空白分隔关键词                                 |
+| `scope` | string  | 否   | `knowledge` 仅查知识，`document` 仅查归档文件，默认 `all` 同时查询两者 |
+| `limit` | integer | 否   | 返回的最大片段数，须为正整数，默认 `5`                                 |
 
 服务按首次出现的顺序保留关键词，去掉重复项和不含字母、汉字或数字的项。每个关键词按普通文本处理，词内分词由 PGroonga 完成，`OR` 等输入不会改变组合方式。没有有效关键词时返回 `invalid_argument`。全文索引尚未就绪或检索范围内仍有正文未分块时返回 `unavailable`。
 
 #### 返回参数
 
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `terms` | array | 实际参与匹配的关键词列表，每项为字符串，保留原始写法 |
-| `hits` | array | 按相关性从高到低排列的片段，无匹配时为 `[]` |
-| `hits[].chunk_id` | string | 分块 ID |
-| `hits[].knowledge_id` | string | 仅命中知识时返回，与 `document_id` 二选一 |
-| `hits[].document_id` | string | 仅命中归档文件时返回，与 `knowledge_id` 二选一 |
-| `hits[].content` | string | 命中分块的正文 |
-| `hits[].location` | object | 分块在原文中的位置 |
-| `hits[].score` | number | 关键词匹配得分，数值越大表示匹配程度越高 |
+| 字段                  | 类型   | 说明                                                 |
+| --------------------- | ------ | ---------------------------------------------------- |
+| `terms`               | array  | 实际参与匹配的关键词列表，每项为字符串，保留原始写法 |
+| `hits`                | array  | 按相关性从高到低排列的片段，无匹配时为 `[]`          |
+| `hits[].chunk_id`     | string | 分块 ID                                              |
+| `hits[].knowledge_id` | string | 仅命中知识时返回，与 `document_id` 二选一            |
+| `hits[].document_id`  | string | 仅命中归档文件时返回，与 `knowledge_id` 二选一       |
+| `hits[].content`      | string | 命中分块的正文                                       |
+| `hits[].location`     | object | 分块在原文中的位置                                   |
+| `hits[].score`        | number | 关键词匹配得分，数值越大表示匹配程度越高             |
 
 #### 输入示例
 
@@ -730,14 +730,14 @@ v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来
 
 工具调用出现错误时，返回结果中的 `isError` 为 `true`：`content` 提供可读的错误说明，`structuredContent.code` 标识错误类别供判断如何处理，`structuredContent.message` 描述具体原因。连接中断、请求格式非法或工具不存在等底层 MCP 协议错误，按工具规范另行处理。
 
-| 错误码 | 含义 | 建议处理 |
-| --- | --- | --- |
-| `invalid_argument` | 缺少必填字段、参数类型或取值不合法、参数组合冲突，或 SQL 语法有误 | 按参数说明和错误提示修正请求后重试 |
-| `not_found` | 指定的表或视图、知识、归档文件、来源、关联或历史快照不存在，或当前状态不允许操作（如目标已在回收站中） | 核对名称、ID、版本号及回收站状态后再操作 |
-| `forbidden` | 访问未公开的数据、执行禁止的操作、权限不足或原始文件不是普通文件 | 检查操作权限和 `get_schema` 公开的范围，导入时使用服务进程可读取的普通文件 |
-| `timeout` | 执行超时 | 缩小查询范围后重试，若为写入操作且结果不明，先通过 `query_sql` 确认状态再决定是否重试 |
-| `unavailable` | 外部依赖暂时不可用，或检索索引尚未就绪 | 稍后重试，或先通过 `query_sql` 读取已保存的正文 |
-| `internal_error` | 服务内部处理失败 | 稍后重试，若持续失败则检查服务运行状态 |
+| 错误码             | 含义                                                                                                   | 建议处理                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `invalid_argument` | 缺少必填字段、参数类型或取值不合法、参数组合冲突，或 SQL 语法有误                                      | 按参数说明和错误提示修正请求后重试                                                    |
+| `not_found`        | 指定的表或视图、知识、归档文件、来源、关联或历史快照不存在，或当前状态不允许操作（如目标已在回收站中） | 核对名称、ID、版本号及回收站状态后再操作                                              |
+| `forbidden`        | 访问未公开的数据、执行禁止的操作、权限不足或原始文件不是普通文件                                       | 检查操作权限和 `get_schema` 公开的范围，导入时使用服务进程可读取的普通文件            |
+| `timeout`          | 执行超时                                                                                               | 缩小查询范围后重试，若为写入操作且结果不明，先通过 `query_sql` 确认状态再决定是否重试 |
+| `unavailable`      | 外部依赖暂时不可用，或检索索引尚未就绪                                                                 | 稍后重试，或先通过 `query_sql` 读取已保存的正文                                       |
+| `internal_error`   | 服务内部处理失败                                                                                       | 稍后重试，若持续失败则检查服务运行状态                                                |
 
 以下为 `query_sql` 查询执行超时的返回示例。
 

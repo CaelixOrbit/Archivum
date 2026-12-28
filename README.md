@@ -85,6 +85,7 @@ DATABASE_URL=postgres://postgres:YOUR_PASSWORD@localhost:5432/knowledge_db
 | `EMBEDDING_BASE_URL` | 默认使用本机 `http://localhost:11434/v1`，不自动切换到云端 |
 | `EMBEDDING_API_KEY` | 仅服务要求认证时填写 |
 | `EMBEDDING_DIMENSIONS` | 仅模型支持指定维度时填写正整数，省略或设为 `0` 时使用模型默认维度 |
+| `EMBEDDING_BATCH_SIZE` | 每次向量请求最多提交的文本条数，须为正整数，默认 `8`。修改后重启 Archivum 生效，无需重建已有向量 |
 
 **选择远程服务会向该服务发送查询文本以及未删除知识和文件解析正文的分块，包括启用前已入库的当前正文。** 请先确认服务地址和数据范围。
 

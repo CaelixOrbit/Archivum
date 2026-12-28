@@ -39,7 +39,7 @@ func run(ctx context.Context, reindex bool) error {
 
 	client := embedding.New(cfg.embedding)
 	if reindex && client == nil {
-		return errors.New("无法重建向量，请检查 EMBEDDING_MODEL、EMBEDDING_BASE_URL 和 EMBEDDING_DIMENSIONS")
+		return errors.New("无法重建向量，请检查 EMBEDDING_MODEL、EMBEDDING_BASE_URL、EMBEDDING_DIMENSIONS 和 EMBEDDING_BATCH_SIZE")
 	}
 
 	pool, err := database.Open(ctx, cfg.dsn)
@@ -126,6 +126,15 @@ func loadConfig() (config, error) {
 			return cfg, nil
 		}
 		cfg.embedding.Dimensions = n
+	}
+	if size := get("EMBEDDING_BATCH_SIZE"); cfg.embedding.Model != "" && size != "" {
+		n, err := strconv.Atoi(size)
+		if err != nil || n < 1 {
+			log.Println("EMBEDDING_BATCH_SIZE 应为正整数，语义检索已停用")
+			cfg.embedding = embedding.Config{}
+			return cfg, nil
+		}
+		cfg.embedding.BatchSize = n
 	}
 	return cfg, nil
 }

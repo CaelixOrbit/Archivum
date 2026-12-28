@@ -22,6 +22,7 @@ type Config struct {
 	APIKey     string
 	Model      string
 	Dimensions int
+	BatchSize  int
 }
 
 type Client struct {
@@ -32,8 +33,11 @@ type Client struct {
 // New 未配置模型时关闭向量化。只在没有指定服务地址时使用本机 Ollama。
 func New(cfg Config) *Client {
 	cfg.Model = strings.TrimSpace(cfg.Model)
-	if cfg.Model == "" {
+	if cfg.Model == "" || cfg.BatchSize < 0 {
 		return nil
+	}
+	if cfg.BatchSize == 0 {
+		cfg.BatchSize = 8
 	}
 	cfg.BaseURL = strings.TrimSpace(cfg.BaseURL)
 	if cfg.BaseURL == "" {
@@ -79,7 +83,7 @@ type response struct {
 func (c *Client) Embed(ctx context.Context, texts []string) ([][]float32, error) {
 	result := make([][]float32, 0, len(texts))
 	dim := c.cfg.Dimensions
-	for batch := range slices.Chunk(texts, 16) {
+	for batch := range slices.Chunk(texts, c.cfg.BatchSize) {
 		resp, err := c.post(ctx, batch)
 		if err != nil {
 			return nil, err

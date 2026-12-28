@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"archivum/internal/chunk"
@@ -161,59 +162,65 @@ func (s *Service) index(ctx context.Context, force bool) error {
 				}
 				continue
 			}
-			texts := make([]string, len(a.parts))
-			for i, c := range a.parts {
-				texts[i] = c.Content
+			// 普通索引每次请求成功即提交。重建仍由 Embed 分批请求，整篇成功后再覆盖。
+			size := s.client.BatchSize()
+			if force {
+				size = len(a.parts)
 			}
-			// 模型调用期间不占用数据库连接或行锁。
-			vectors, err := s.client.Embed(ctx, texts)
-			if errors.Is(err, embedding.ErrInputRejected) {
-				// 单篇被拒绝时继续后面的知识和文件，服务不可用时则终止本轮。
-				incomplete = errRejected
-				continue
-			}
-			if err != nil {
-				return ErrUnavailable
-			}
-			actual := len(vectors[0])
-			if dim > 0 && dim != actual {
-				s.dimension.Store(int32(actual))
-				return ErrUnavailable
-			}
-			if dim == 0 {
-				dim = actual
-				s.dimension.Store(int32(dim))
-				table, err = s.vectorTable(ctx, dim, true)
+			for parts := range slices.Chunk(a.parts, size) {
+				texts := make([]string, len(parts))
+				for i, c := range parts {
+					texts[i] = c.Content
+				}
+				vectors, err := s.client.Embed(ctx, texts)
+				if errors.Is(err, embedding.ErrInputRejected) {
+					incomplete = errRejected
+					break
+				}
 				if err != nil {
-					return err
+					return ErrUnavailable
 				}
-				if !force {
-					existing = table
+				actual := len(vectors[0])
+				if dim > 0 && dim != actual {
+					s.dimension.Store(int32(actual))
+					return ErrUnavailable
 				}
-			}
-			if err := s.store(ctx, a, table, vectors); err != nil {
+				if dim == 0 {
+					dim = actual
+					s.dimension.Store(int32(dim))
+					table, err = s.vectorTable(ctx, dim, true)
+					if err != nil {
+						return err
+					}
+					if !force {
+						existing = table
+					}
+				}
+				err = s.store(ctx, a, table, parts, vectors)
 				if errors.Is(err, pgx.ErrNoRows) {
 					if force {
 						incomplete = errChanged
 					} else {
 						s.Notify()
 					}
-					continue
+					break
 				}
-				return err
+				if err != nil {
+					return err
+				}
 			}
 		}
 	}
 	return incomplete
 }
 
-// store 重新锁定并核对正文。旧分块已失效时整篇放弃，避免串用其他版本的向量。
-func (s *Service) store(ctx context.Context, a article, table string, vectors [][]float32) error {
+// store 每次写入前锁定并核对正文，分块失效时回滚本批。
+func (s *Service) store(ctx context.Context, a article, table string, parts []part, vectors [][]float32) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := a.lock(ctx, tx); err != nil {
 			return err
 		}
-		for i, p := range a.parts {
+		for i, p := range parts {
 			tag, err := tx.Exec(ctx, `
 				INSERT INTO `+table+` (chunk_id, embedding)
 				SELECT id, $2::text::vector FROM chunks

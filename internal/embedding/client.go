@@ -60,6 +60,8 @@ func New(cfg Config) *Client {
 
 func (c *Client) Model() string { return c.cfg.Model }
 
+func (c *Client) BatchSize() int { return c.cfg.BatchSize }
+
 // Key 区分服务地址、模型和请求维度。轮换 API 密钥不影响已有向量。
 func (c *Client) Key() string {
 	return fmt.Sprintf("%s\n%s\n%d", c.cfg.BaseURL, c.cfg.Model, c.cfg.Dimensions)

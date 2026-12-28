@@ -58,7 +58,7 @@ func searchHitsSchema(location, score string) string {
 func registerSearchSemantic(server *mcp.Server, index *search.Service) {
 	server.AddTool(&mcp.Tool{
 		Name:        "search_semantic",
-		Description: "按自然语言含义检索有效知识正文和文件解析正文中的相关片段，适合已知问题或概念但难以确定原文措辞的场景。当前仅接收文本查询。按关键词查找原文请使用 search_keyword，按字面匹配、筛选字段或统计请使用 query_sql。模型不可用或索引未就绪时返回 unavailable。",
+		Description: "按自然语言含义检索知识正文和文件解析正文中的相关片段，适合已知含义但难以确定原文措辞的场景。仅检索已完成向量索引的知识和文件。模型不可用，或检索范围内的知识和文件均未完成向量索引时，返回 unavailable。模型可用且检索范围内没有正文时，返回空列表 hits: []。",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 		InputSchema: json.RawMessage(`{
 			"type": "object",
@@ -75,6 +75,7 @@ func registerSearchSemantic(server *mcp.Server, index *search.Service) {
 			"properties": {
 				"model": {"type": "string", "description": "本次检索使用的 Embedding 模型名称"},
 				"metric": {"type": "string", "description": "相似度评分度量方式"},
+				"partial": {"type": "boolean", "const": true, "description": "仅当检索范围内有知识或文件因索引未就绪而被跳过时返回 true"},
 				"hits": ` + searchHitsSchema("分块在原文中的结构化位置（如页码、章节）", "相关性分值，含义和数值方向由 metric 决定") + `
 			},
 			"required": ["model", "metric", "hits"],

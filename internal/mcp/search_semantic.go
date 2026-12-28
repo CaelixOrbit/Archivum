@@ -32,13 +32,13 @@ func notifyIndex(index *search.Service) mcp.Middleware {
 func registerSearchSemantic(server *mcp.Server, index *search.Service) {
 	server.AddTool(&mcp.Tool{
 		Name:        "search_semantic",
-		Description: "按自然语言含义检索有效知识和归档文件解析正文中的相关片段，适合已知问题或概念但难以确定原文措辞的场景。当前仅接收文本查询。按关键词查找原文请使用 search_keyword，按字面匹配、筛选字段或统计请使用 query_sql。模型不可用或索引未就绪时返回 unavailable。",
+		Description: "按自然语言含义检索有效知识正文和文件解析正文中的相关片段，适合已知问题或概念但难以确定原文措辞的场景。当前仅接收文本查询。按关键词查找原文请使用 search_keyword，按字面匹配、筛选字段或统计请使用 query_sql。模型不可用或索引未就绪时返回 unavailable。",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
 				"query": {"type": "string", "minLength": 1, "description": "自然语言查询文本"},
-				"scope": {"type": "string", "enum": ["knowledge", "document", "all"], "default": "all", "description": "检索范围：knowledge 仅查知识、document 仅查归档文件、all 同时查两者（默认）"},
+				"scope": {"type": "string", "enum": ["knowledge", "document", "all"], "default": "all", "description": "检索范围：knowledge 仅查知识、document 仅查归档文件和外部文件、all 同时查两者（默认）"},
 				"limit": {"type": "integer", "minimum": 1, "default": 5, "description": "返回的最大片段数，须为正整数，默认 5"}
 			},
 			"required": ["query"],
@@ -56,7 +56,7 @@ func registerSearchSemantic(server *mcp.Server, index *search.Service) {
 						"properties": {
 							"chunk_id": {"type": "string", "format": "uuid", "description": "分块 ID"},
 							"knowledge_id": {"type": "string", "format": "uuid", "description": "仅命中知识时返回，与 document_id 二选一"},
-							"document_id": {"type": "string", "format": "uuid", "description": "仅命中归档文件时返回，与 knowledge_id 二选一"},
+							"document_id": {"type": "string", "format": "uuid", "description": "仅命中文件时返回，与 knowledge_id 二选一"},
 							"content": {"type": "string", "description": "命中分块的正文"},
 							"location": {"type": "object", "description": "分块在原文中的结构化位置（如页码、章节）"},
 							"score": {"type": "number", "description": "相关性分值，含义和数值方向由 metric 决定"}

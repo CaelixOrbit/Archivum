@@ -31,6 +31,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string, index *sea
 	registerQuerySQL(server, pool)
 	registerSaveKnowledge(server, pool)
 	registerImportDocument(server, pool, storageRoot)
+	registerIndexDocument(server, pool, index)
 	registerUpdateDocument(server, pool)
 	registerSaveSource(server, pool)
 	registerManageKnowledgeSource(server, pool)

@@ -57,14 +57,14 @@ func registerManageKnowledgeSource(server *mcp.Server, pool *pgxpool.Pool) {
 func registerManageSourceDocument(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "manage_source_document",
-		Description: "建立、更新或解除一个来源与一份归档文件的关联，可记录关联说明。来源与归档文件可以独立存在，也可以多对多关联。",
+		Description: "建立、更新或解除一个来源与一份文件的关联，可记录关联说明。来源和文件可独立存在。归档文件和外部文件都支持与来源多对多关联。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
 				"action": {"type": "string", "enum": ["link", "unlink"], "description": "link 建立或覆盖关联，unlink 解除关联"},
 				"source_id": {"type": "string", "format": "uuid", "description": "来源 ID，不存在或已删除返回 not_found"},
-				"document_id": {"type": "string", "format": "uuid", "description": "归档文件 ID，不存在或已删除返回 not_found"},
-				"note": {"type": "string", "description": "仅 link 使用。填写归档文件的关联说明"}
+				"document_id": {"type": "string", "format": "uuid", "description": "文件 ID，不存在或已删除返回 not_found"},
+				"note": {"type": "string", "description": "仅 link 使用。填写文件关联说明"}
 			},
 			"required": ["action", "source_id", "document_id"],
 			"if": {"properties": {"action": {"const": "unlink"}}},
@@ -76,7 +76,7 @@ func registerManageSourceDocument(server *mcp.Server, pool *pgxpool.Pool) {
 			"properties": {
 				"action": {"type": "string", "enum": ["link", "unlink"], "description": "本次执行的操作类型（link 或 unlink）"},
 				"source_id": {"type": "string", "format": "uuid", "description": "来源 ID"},
-				"document_id": {"type": "string", "format": "uuid", "description": "归档文件 ID"}
+				"document_id": {"type": "string", "format": "uuid", "description": "文件 ID"}
 			},
 			"required": ["action", "source_id", "document_id"],
 			"additionalProperties": false
@@ -90,7 +90,7 @@ func registerManageSourceDocument(server *mcp.Server, pool *pgxpool.Pool) {
 			Action: *fields["action"], SourceID: *fields["source_id"], DocumentID: *fields["document_id"],
 		}
 		result, err := source.ManageSourceDocument(ctx, pool, ref, fields["note"])
-		return sourceLinkResult(result, err, "归档文件"), nil
+		return sourceLinkResult(result, err, "文件"), nil
 	})
 }
 

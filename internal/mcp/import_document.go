@@ -42,8 +42,9 @@ func registerImportDocument(server *mcp.Server, pool *pgxpool.Pool, storageRoot 
 			"additionalProperties": false
 		}`),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		path, fields, ok := parseDocumentFields(req.Params.Arguments, "import_path", time.Now())
-		if !ok || (fields.Content == nil && fields.ExtractedAt != nil) {
+		var path string
+		fields, ok := parseDocumentFields(req.Params.Arguments, map[string]*string{"import_path": &path}, time.Now())
+		if !ok || path == "" || (fields.Content == nil && fields.ExtractedAt != nil) {
 			return toolError("invalid_argument", "请提供 import_path。解析正文和格式须一起提交，未解析时请省略正文、格式和解析时间"), nil
 		}
 		return documentResult(document.Import(ctx, pool, storageRoot, path, fields))

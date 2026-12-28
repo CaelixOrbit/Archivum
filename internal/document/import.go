@@ -1,4 +1,4 @@
-// Package document 管理归档文件及其解析正文。
+// Package document 管理归档文件、外部文件及其解析正文。
 package document
 
 import (
@@ -24,7 +24,7 @@ var (
 	ErrCleanup       = errors.New("登记失败，未能清理归档文件")
 )
 
-// Fields 是导入和更新时可提交的解析结果及元数据。
+// Fields 是导入、索引和更新时可提交的解析结果及元数据。
 type Fields struct {
 	Content       *string
 	ContentFormat *string
@@ -46,21 +46,11 @@ func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath str
 	if tooLongForWindows(importPath) {
 		return Result{}, ErrPathTooLong
 	}
-	src, err := os.Open(importPath)
-	if errors.Is(err, os.ErrNotExist) {
-		return Result{}, ErrNotFound
-	}
-	if err != nil {
-		return Result{}, fileError(err)
-	}
-	defer src.Close()
-	info, err := src.Stat()
+	src, err := openRegular(importPath)
 	if err != nil {
 		return Result{}, err
 	}
-	if !info.Mode().IsRegular() {
-		return Result{}, ErrNotRegular
-	}
+	defer src.Close()
 
 	root, err := filepath.Abs(storageRoot)
 	if err != nil {

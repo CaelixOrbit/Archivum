@@ -54,7 +54,7 @@ func ManageKnowledgeSource(ctx context.Context, pool *pgxpool.Pool, ref Knowledg
 	return ref, err
 }
 
-// ManageSourceDocument 维护来源与归档文件的关联。link 覆盖说明，省略时清空。
+// ManageSourceDocument 维护来源与文件的关联。link 覆盖说明，省略时清空。
 func ManageSourceDocument(ctx context.Context, pool *pgxpool.Pool, ref SourceDocument, note *string) (SourceDocument, error) {
 	if ref.Action != "link" && (ref.Action != "unlink" || note != nil) {
 		return SourceDocument{}, ErrSourceDocument

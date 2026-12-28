@@ -1,4 +1,4 @@
-// Package trash 管理知识、归档文件和来源的回收站状态。
+// Package trash 管理知识、文件和来源的回收站状态。
 package trash
 
 import (
@@ -31,7 +31,7 @@ var deleteSQL = map[string]string{
 		WHERE id = $1 AND deleted_at IS NULL RETURNING id::text, deleted_at`,
 }
 
-// Delete 仅标记未删除的数据，保留归档文件、版本、引用和分块。
+// Delete 仅标记未删除的数据，保留版本、引用和分块，不操作磁盘上的文件。
 func Delete(ctx context.Context, pool *pgxpool.Pool, target Target) (DeleteResult, error) {
 	query, ok := deleteSQL[target.Type]
 	if !ok {

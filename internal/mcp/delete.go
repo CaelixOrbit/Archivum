@@ -17,7 +17,7 @@ import (
 func registerDelete(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "delete",
-		Description: "将指定的知识、归档文件或来源移入回收站（软删除）。归档文件、历史版本、知识引用和来源与归档文件的关联均会保留，知识版本号不变。如需恢复，请调用 restore。",
+		Description: "将指定的知识、文件记录或来源移入回收站（软删除）。归档文件和外部文件均保留在原处，历史版本、知识引用和来源与文件的关联均会保留，知识版本号不变。如需恢复，请调用 restore。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {

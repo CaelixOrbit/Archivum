@@ -17,7 +17,7 @@ import (
 func registerSaveSource(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "save_source",
-		Description: "新建或修改来源信息。不提供来源 ID 时创建新来源，提供来源 ID 时仅更新指定字段。来源可独立保存，使用 manage_knowledge_source 管理知识引用，使用 manage_source_document 关联归档文件。",
+		Description: "新建或修改来源信息。不提供来源 ID 时创建新来源，提供来源 ID 时仅更新指定字段。来源可独立保存，使用 manage_knowledge_source 管理知识引用，使用 manage_source_document 关联归档文件或外部文件。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
@@ -45,7 +45,7 @@ func registerSaveSource(server *mcp.Server, pool *pgxpool.Pool) {
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		input, ok := parseSource(req.Params.Arguments)
 		if !ok {
-			return toolError("invalid_argument", "新建须提供 source_type，更新须提供 id 和至少一个待修改字段。请通过 manage_knowledge_source 管理知识引用，通过 manage_source_document 关联归档文件"), nil
+			return toolError("invalid_argument", "新建须提供 source_type，更新须提供 id 和至少一个待修改字段。请通过 manage_knowledge_source 管理知识引用，通过 manage_source_document 关联文件"), nil
 		}
 		result, err := source.Save(ctx, pool, input)
 		if err != nil {

@@ -50,10 +50,40 @@ func fileError(err error) error {
 	return err
 }
 
-// writeCopy 在一次流式复制中计算归档文件的大小和哈希，成功关闭后再登记。
-func writeCopy(dst, src *os.File) (int64, string, error) {
+func openRegular(path string) (*os.File, error) {
+	src, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fileError(err)
+	}
+	info, err := src.Stat()
+	if err != nil {
+		src.Close()
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		src.Close()
+		return nil, ErrNotRegular
+	}
+	return src, nil
+}
+
+// readFile 流式计算文件大小和哈希，仅归档时同时写入副本。
+func readFile(src, dst *os.File) (int64, string, error) {
 	hash := sha256.New()
-	size, err := io.Copy(io.MultiWriter(dst, hash), src)
+	var writer io.Writer = hash
+	if dst != nil {
+		writer = io.MultiWriter(dst, hash)
+	}
+	size, err := io.Copy(writer, src)
+	return size, hex.EncodeToString(hash.Sum(nil)), err
+}
+
+// writeCopy 成功关闭归档文件后再登记。
+func writeCopy(dst, src *os.File) (int64, string, error) {
+	size, hash, err := readFile(src, dst)
 	if err == nil {
 		err = dst.Sync()
 	}
@@ -63,7 +93,7 @@ func writeCopy(dst, src *os.File) (int64, string, error) {
 	if closeErr := dst.Close(); err == nil {
 		err = closeErr
 	}
-	return size, hex.EncodeToString(hash.Sum(nil)), err
+	return size, hash, err
 }
 
 // Windows 上需先解除归档文件的只读属性才能删除。

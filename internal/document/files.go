@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 func extension(filename string) string {
@@ -68,6 +69,26 @@ func openRegular(path string) (*os.File, error) {
 		return nil, ErrNotRegular
 	}
 	return src, nil
+}
+
+var ErrInvalidContent = errors.New("解析正文须为不含 NUL 的 UTF-8 文本")
+
+// ReadContent 只读解析正文，空文件对应空字符串。
+func ReadContent(path string) (string, error) {
+	src, err := openRegular(path)
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+	var text strings.Builder
+	if _, err := io.Copy(&text, src); err != nil {
+		return "", err
+	}
+	content := text.String()
+	if !utf8.ValidString(content) || strings.IndexByte(content, 0) >= 0 {
+		return "", ErrInvalidContent
+	}
+	return content, nil
 }
 
 // readFile 流式计算文件大小和哈希，仅归档时同时写入副本。

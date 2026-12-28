@@ -18,12 +18,9 @@ func registerImportDocument(server *mcp.Server, pool *pgxpool.Pool, storageRoot 
 			"type": "object",
 			"properties": {
 				"import_path": {"type": "string", "description": "原始文件路径，须指向服务进程可读取的普通文件，不支持 HTTP 下载。原始文件不存在返回 not_found，无权限或非普通文件返回 forbidden"},
-				"content": {"type": "string", "description": "完整解析正文，须与 content_format 同时提供。尚未解析时两者一并省略"},
-				"content_format": {"type": "string", "description": "解析正文格式，须与 content 同时提供"},
-				"metadata": {"type": "object", "description": "归档文件元数据，省略时默认 {}"}
+				"metadata": {"type": "object", "description": "归档文件元数据，省略时默认 {}"},` + contentProperties("正文类型，提交正文时必填") + `
 			},
-			"required": ["import_path"],
-			"dependentRequired": {"content": ["content_format"], "content_format": ["content"]},
+			"required": ["import_path"],` + contentRule + `,
 			"additionalProperties": false
 		}`),
 		OutputSchema: json.RawMessage(`{
@@ -40,9 +37,9 @@ func registerImportDocument(server *mcp.Server, pool *pgxpool.Pool, storageRoot 
 		}`),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		var path string
-		fields, ok := parseDocumentFields(req.Params.Arguments, map[string]*string{"import_path": &path})
-		if !ok || path == "" {
-			return toolError("invalid_argument", "请提供 import_path。解析正文和格式须一起提交，未解析时请一并省略"), nil
+		fields, issue := parseDocumentFields(req.Params.Arguments, map[string]*string{"import_path": &path})
+		if issue != nil {
+			return issue, nil
 		}
 		return documentResult(document.Import(ctx, pool, storageRoot, path, fields))
 	})

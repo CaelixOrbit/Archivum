@@ -13,18 +13,15 @@ import (
 func registerUpdateDocument(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "update_document",
-		Description: "补交或更新文件的解析正文及元数据，适用于归档文件和外部文件。仅修改指定字段，未提供的字段保持原值。此操作不读取或修改文件本身。刷新外部文件的路径、大小或哈希值请使用 index_document。",
+		Description: "补交或更新归档文件和外部文件的解析正文及元数据。仅修改指定字段，未提供的字段保持原值。此操作不读取或修改文件本身。刷新外部文件的路径、大小或哈希值请使用 index_document。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
 				"id": {"type": "string", "format": "uuid", "description": "文件 ID，不存在或已删除时返回 not_found"},
-				"content": {"type": "string", "description": "完整解析正文，须与 content_format 同时提供，省略时保留原解析结果"},
-				"content_format": {"type": "string", "description": "解析正文格式，须与 content 同时提供，省略时保留原值"},
-				"metadata": {"type": "object", "description": "文件元数据，传入时整体替换，省略时保留原值"}
+				"metadata": {"type": "object", "description": "文件元数据，传入时整体替换，省略时保留原值"},` + contentProperties("文件类型，提交正文时必填") + `
 			},
 			"required": ["id"],
-			"anyOf": [{"required": ["content", "content_format"]}, {"required": ["metadata"]}],
-			"dependentRequired": {"content": ["content_format"], "content_format": ["content"]},
+			"anyOf": [{"required": ["content_format"]}, {"required": ["metadata"]}],` + contentRule + `,
 			"additionalProperties": false
 		}`),
 		OutputSchema: json.RawMessage(`{
@@ -39,9 +36,12 @@ func registerUpdateDocument(server *mcp.Server, pool *pgxpool.Pool) {
 		}`),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		var id string
-		fields, ok := parseDocumentFields(req.Params.Arguments, map[string]*string{"id": &id})
-		if !ok || id == "" || (fields.Content == nil && fields.Metadata == nil) {
-			return toolError("invalid_argument", "请提供文件 ID，并至少提交元数据或成对的解析正文和格式"), nil
+		fields, issue := parseDocumentFields(req.Params.Arguments, map[string]*string{"id": &id})
+		if issue != nil {
+			return issue, nil
+		}
+		if fields.Content == nil && fields.Metadata == nil {
+			return toolError("invalid_argument", "请至少提交元数据或解析正文"), nil
 		}
 		return documentResult(document.Update(ctx, pool, id, fields))
 	})

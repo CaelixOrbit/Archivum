@@ -14,7 +14,7 @@ func Rollback(ctx context.Context, pool *pgxpool.Pool, id string, version int, d
 		// 归档前先确认目标版本，锁定当前知识和目标快照直到事务结束。
 		var changed bool
 		err := tx.QueryRow(ctx, `
-			SELECT k.content IS DISTINCT FROM v.content OR k.content_format IS DISTINCT FROM v.content_format
+			SELECT k.content IS DISTINCT FROM v.content
 			FROM knowledge k JOIN knowledge_versions v ON v.knowledge_id = k.id
 			WHERE k.id = $1 AND k.deleted_at IS NULL AND v.version = $2 AND v.version < k.version
 			FOR UPDATE OF k FOR SHARE OF v`, id, version).Scan(&changed)

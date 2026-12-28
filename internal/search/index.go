@@ -30,8 +30,8 @@ type part struct {
 
 type article struct {
 	origin
-	id, text, format string
-	parts            []part
+	id, text string
+	parts    []part
 }
 
 // 先取 ID 并释放连接，再逐篇读取正文。条件只用内部表名和列名构造。
@@ -43,11 +43,11 @@ func (s *Service) pending(ctx context.Context, src origin, filter string) ([]str
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// lock 核对分块或向量生成期间正文和格式没有变化。
+// lock 核对分块或向量生成期间正文没有变化。
 func (a article) lock(ctx context.Context, tx pgx.Tx) error {
 	return tx.QueryRow(ctx, `SELECT 1 FROM `+a.table+`
-		WHERE id = $1 AND deleted_at IS NULL AND content = $2 AND content_format = $3
-		FOR UPDATE`, a.id, a.text, a.format).Scan(nil)
+		WHERE id = $1 AND deleted_at IS NULL AND content = $2
+		FOR UPDATE`, a.id, a.text).Scan(nil)
 }
 
 func (s *Service) fillChunks(ctx context.Context) error {
@@ -69,8 +69,8 @@ func (s *Service) fillChunks(ctx context.Context) error {
 
 // split 不等待模型。加锁后再次检查是否已有其他进程写入同一篇的分块。
 func (s *Service) split(ctx context.Context, a article) error {
-	err := s.pool.QueryRow(ctx, "SELECT content, content_format FROM "+a.table+" p WHERE id = $1 AND "+activeText,
-		a.id).Scan(&a.text, &a.format)
+	err := s.pool.QueryRow(ctx, "SELECT content FROM "+a.table+" p WHERE id = $1 AND "+activeText,
+		a.id).Scan(&a.text)
 	if err != nil {
 		return err
 	}
@@ -98,12 +98,12 @@ func (s *Service) load(ctx context.Context, a *article, table string) error {
 		filter = " AND e.chunk_id IS NULL"
 	}
 	return s.pool.QueryRow(ctx, fmt.Sprintf(`
-		SELECT p.content, p.content_format, COALESCE((
+		SELECT p.content, COALESCE((
 			SELECT jsonb_agg(jsonb_build_object('id', c.id, 'content', c.content) ORDER BY c.chunk_index)
 			FROM chunks c %s WHERE c.%s = p.id %s
 		), '[]'::jsonb)
 		FROM %s p WHERE p.id = $1 AND `+activeText, join, a.column, filter, a.table), a.id).
-		Scan(&a.text, &a.format, &a.parts)
+		Scan(&a.text, &a.parts)
 }
 
 func (s *Service) index(ctx context.Context, force bool) error {

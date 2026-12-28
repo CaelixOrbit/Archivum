@@ -21,7 +21,7 @@ func Update(ctx context.Context, pool *pgxpool.Pool, id string, in Fields) (Resu
 	return result, nil
 }
 
-// updateFields 仅在正文或格式变化时使分块失效。外部文件内容变化且未提交正文时清空旧解析结果。
+// updateFields 仅在正文变化时使分块失效。外部文件内容变化且未提交正文时清空旧解析结果。
 func updateFields(ctx context.Context, tx pgx.Tx, id string, in Fields, clearContent bool) (Result, bool, error) {
 	var result Result
 	if in.Content == nil && !clearContent {
@@ -40,7 +40,7 @@ func updateFields(ctx context.Context, tx pgx.Tx, id string, in Fields, clearCon
 		    metadata = COALESCE($5, metadata)
 		WHERE id = $1 AND deleted_at IS NULL
 		RETURNING id::text, filename, file_hash, extracted_at,
-		          OLD.content IS DISTINCT FROM NEW.content OR OLD.content_format IS DISTINCT FROM NEW.content_format`,
+		          OLD.content IS DISTINCT FROM NEW.content`,
 		id, in.Content, in.ContentFormat, in.ExtractedAt, in.Metadata).
 		Scan(&result.ID, &result.Filename, &result.FileHash, &result.ExtractedAt, &changed)
 	if err == nil && (changed || clearContent) {

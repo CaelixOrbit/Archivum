@@ -61,13 +61,12 @@ func Save(ctx context.Context, pool *pgxpool.Pool, in Input) (Result, error) {
 
 	id := *in.ID
 	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		// 锁住当前版本并比较正文与格式，避免只改标题或标签时清空分块。
+		// 锁住当前版本，仅在正文变化时清空分块。
 		var invalidateChunks bool
 		err := tx.QueryRow(ctx, `
 			SELECT content IS DISTINCT FROM COALESCE($2, content)
-			    OR content_format IS DISTINCT FROM COALESCE($3, content_format)
 			FROM knowledge WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
-			id, in.Content, in.ContentFormat).Scan(&invalidateChunks)
+			id, in.Content).Scan(&invalidateChunks)
 		if err != nil {
 			return err
 		}

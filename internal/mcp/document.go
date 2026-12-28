@@ -54,7 +54,7 @@ func documentResult(result document.Result, err error) (*mcp.CallToolResult, err
 	}
 	data, err := json.Marshal(result)
 	if err != nil {
-		return toolError("internal_error", "无法编码文件保存结果"), nil
+		return toolError("internal_error", "无法编码归档文件保存结果"), nil
 	}
 	return &mcp.CallToolResult{
 		StructuredContent: json.RawMessage(data),
@@ -71,7 +71,7 @@ func documentError(err error) *mcp.CallToolResult {
 	case errors.Is(err, os.ErrPermission):
 		return toolError("forbidden", "服务进程没有文件访问权限")
 	case errors.Is(err, pgx.ErrNoRows):
-		return toolError("not_found", "已归档的文件不存在或已删除")
+		return toolError("not_found", "归档文件不存在或已删除")
 	case errors.Is(err, document.ErrNotFound):
 		return toolError("not_found", document.ErrNotFound.Error())
 	case errors.Is(err, document.ErrCommitUnknown), errors.Is(err, document.ErrCleanup):
@@ -80,11 +80,11 @@ func documentError(err error) *mcp.CallToolResult {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		if strings.HasPrefix(pgErr.Code, "22") || strings.HasPrefix(pgErr.Code, "23") {
-			return toolError("invalid_argument", "文件字段类型或取值不符合要求")
+			return toolError("invalid_argument", "归档文件的字段类型或取值不符合要求")
 		}
 		if pgErr.Code == "42501" {
-			return toolError("forbidden", "没有保存文件信息的权限")
+			return toolError("forbidden", "没有保存归档文件信息的权限")
 		}
 	}
-	return toolError("internal_error", "文件信息保存失败")
+	return toolError("internal_error", "归档文件信息保存失败")
 }

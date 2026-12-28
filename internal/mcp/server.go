@@ -17,12 +17,12 @@ func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string, index *sea
 	server := mcp.NewServer(&mcp.Implementation{Name: "archivum", Version: "0.1.0"}, nil)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_schema",
-		Description: "获取数据库表结构。不传参数时返回所有可查询的表名及用途，指定表名时返回该表的字段定义、取值约束及外键关联关系。当不确定数据库结构或需要进行多表关联查询时，可先调用此工具。",
+		Description: "获取数据库结构。不传参数时返回所有可查询的表名及用途，指定名称时返回对应的字段定义、取值约束及关联关系。当不确定数据库结构或需要进行多表关联查询时，可先调用此工具。",
 		// name 可以省略，显式传入时只接受字符串。
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
-				"name": {"type": "string", "description": "省略时列出目录。指定目录中的名称时返回详情，未公开的名称返回 not_found"}
+				"name": {"type": "string", "description": "省略时返回可查询的表目录，指定名称时返回详情。名称不存在或未公开时返回 not_found"}
 			},
 			"additionalProperties": false
 		}`),
@@ -50,11 +50,11 @@ type schemaInput struct {
 
 // omitzero 区分未查询的列表和已查询但无记录的空数组。
 type schemaOutput struct {
-	Relations   []database.Relation `json:"relations,omitzero" jsonschema:"仅目录模式返回，每项描述一个表或视图"`
-	Name        string              `json:"name,omitempty" jsonschema:"详情模式下的表名或视图名"`
-	Description string              `json:"description,omitempty" jsonschema:"详情模式下的数据用途"`
-	Columns     []database.Column   `json:"columns,omitzero" jsonschema:"详情模式下的字段列表"`
-	Links       []database.Link     `json:"links,omitzero" jsonschema:"详情模式下的关联列表，无关联时为空数组"`
+	Relations   []database.Relation `json:"relations,omitzero" jsonschema:"仅目录模式返回，列出所有可查询的表或视图"`
+	Name        string              `json:"name,omitempty" jsonschema:"仅详情模式返回，当前表名或视图名"`
+	Description string              `json:"description,omitempty" jsonschema:"仅详情模式返回，该表或视图的数据用途"`
+	Columns     []database.Column   `json:"columns,omitzero" jsonschema:"仅详情模式返回，字段定义列表"`
+	Links       []database.Link     `json:"links,omitzero" jsonschema:"仅详情模式返回，关联关系列表，无关联时为 []"`
 }
 
 func getSchema(pool *pgxpool.Pool) mcp.ToolHandlerFor[schemaInput, schemaOutput] {

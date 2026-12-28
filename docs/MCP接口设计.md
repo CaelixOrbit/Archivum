@@ -9,16 +9,16 @@
 | [`get_schema`](#31-get_schema) | 获取可查询的名称、字段及关联关系 |
 | [`query_sql`](#32-query_sql) | 执行只读查询，读取正文、历史版本或回收站摘要 |
 | [`save_knowledge`](#41-save_knowledge) | 新建知识或修改已有知识 |
-| [`import_document`](#42-import_document) | 归档原始文件，可同时提交解析结果 |
-| [`update_document`](#43-update_document) | 更新文件解析正文及元数据 |
+| [`import_document`](#42-import_document) | 导入原始文件，可同时提交解析正文 |
+| [`update_document`](#43-update_document) | 更新归档文件解析正文及元数据 |
 | [`save_source`](#44-save_source) | 新建或修改来源 |
 | [`manage_knowledge_source`](#45-manage_knowledge_source) | 建立、更新或解除知识对来源的引用 |
 | [`manage_source_document`](#46-manage_source_document) | 建立、更新或解除来源与归档文件的关联 |
-| [`delete`](#47-delete) | 将知识、文件或来源移入回收站 |
+| [`delete`](#47-delete) | 将知识、归档文件或来源移入回收站 |
 | [`restore`](#48-restore) | 从回收站恢复数据 |
 | [`rollback`](#49-rollback) | 用知识的历史快照生成新版本 |
-| [`search_semantic`](#51-search_semantic) | 按含义查找知识或文件中的相关片段 |
-| [`search_keyword`](#52-search_keyword) | 按关键词检索知识正文和文件解析正文 |
+| [`search_semantic`](#51-search_semantic) | 按含义查找知识或归档文件中的相关片段 |
+| [`search_keyword`](#52-search_keyword) | 按关键词检索知识正文和归档文件解析正文 |
 
 ## 2. 通用约定
 
@@ -27,8 +27,8 @@
 - **数据类型**。参数表采用 JSON 类型名。大部分 ID 使用 UUID 字符串，时间使用带时区的 RFC 3339 字符串。`null` 表示无值。
 - **新建与更新**。用户确认入库内容后，Agent 提交写入请求。服务分配新 ID，记录入库和修改时间。按 ID 更新时，目标不存在或已删除会返回 `not_found`，不会自动新建。
 - **可选字段**。新建时 `metadata` 默认为 `{}`。更新时各工具对省略字段的处理不同，详见对应参数表。仅在明确允许时传入 `null`。
-- **软删除**。常规查询、关键词检索和语义检索隐藏已删除的数据及其历史版本和分块。`knowledge_sources` 和 `source_documents` 仅显示双方均有效的关联。删除文件后，来源及其知识引用仍可见。
-- **回收站**。通过 `query_sql` 查询 `trash` 获取已删除数据的摘要，包含 `type`、`id`、`title` 和 `deleted_at`，文件以原始文件名作为标题。
+- **软删除**。常规查询、关键词检索和语义检索隐藏已删除的数据及其历史版本和分块。`knowledge_sources` 和 `source_documents` 仅显示双方均有效的关联。删除归档文件后，来源及其知识引用仍可见。
+- **回收站**。通过 `query_sql` 查询 `trash` 获取已删除数据的摘要，包含 `type`、`id`、`title` 和 `deleted_at`，归档文件以原始文件名作为标题。
 
 数据管理规则见[总体设计](总体设计.md)，字段和约束见[数据库表定义](数据库表定义.md)。
 
@@ -76,13 +76,13 @@
 ```json
 {
   "relations": [
-    {"name": "documents", "description": "归档的原始文件信息及其解析正文"},
+    {"name": "documents", "description": "归档文件信息及其解析正文"},
     {"name": "knowledge", "description": "可编辑的文本知识正文"},
     {"name": "knowledge_versions", "description": "文本知识的历史版本完整快照"},
     {"name": "sources", "description": "知识的来源"},
     {"name": "knowledge_sources", "description": "知识与来源的引用关系"},
     {"name": "source_documents", "description": "来源与归档文件的关联关系"},
-    {"name": "chunks", "description": "知识和文件的检索分块"},
+    {"name": "chunks", "description": "知识和归档文件的检索分块"},
     {"name": "trash", "description": "回收站摘要，仅供查询"}
   ]
 }
@@ -247,29 +247,29 @@
 
 ### 4.2 import_document
 
-归档一份原始文件，可同时附带解析正文。服务分配存储路径并保存只读副本。若原件内容发生变更，须重新归档为新文件。
+导入一份原始文件，可同时提交解析正文。服务将其保存为只读的归档文件。原始文件内容变更后，需重新导入。
 
 #### 输入参数
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `import_path` | string | 是 | 服务进程可读取的普通文件路径，不支持 HTTP 下载。文件不存在返回 `not_found`，无权限或非普通文件返回 `forbidden` |
+| `import_path` | string | 是 | 原始文件路径，须指向服务进程可读取的普通文件，不支持 HTTP 下载。原始文件不存在返回 `not_found`，无权限或非普通文件返回 `forbidden` |
 | `content` | string | 否 | 完整解析正文，须与 `content_format` 同时提供。尚未解析时三个解析字段一并省略 |
 | `content_format` | string | 否 | 解析正文格式，须与 `content` 同时提供 |
 | `extracted_at` | string | 否 | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间 |
-| `metadata` | object | 否 | 文件元数据，省略时默认 `{}` |
+| `metadata` | object | 否 | 归档文件元数据，省略时默认 `{}` |
 
-允许文件内容相同的原件分别归档。归档名采用 `原始文件名主干_UUID前8位.扩展名`，冲突时每次多取 4 位，文件名、路径过长时，服务会返回 `invalid_argument`，提示改名后重试。
+内容相同的原始文件可以分别导入。归档文件名采用 `原始文件名主干_UUID前8位.扩展名`，冲突时每次多取 4 位。文件名或路径过长时，服务会返回 `invalid_argument`，提示改名后重试。
 
 #### 返回参数
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `id` | string | 新分配的文件 ID，用于后续查询、更新解析结果或关联来源 |
+| `id` | string | 新分配的归档文件 ID，用于后续查询、更新解析结果或关联来源 |
 | `filename` | string | 原始文件名 |
-| `storage_path` | string | 归档副本相对归档根目录的路径 |
-| `absolute_path` | string | 归档副本在服务所在主机上的绝对路径 |
-| `file_hash` | string | 原始文件的 SHA-256 哈希值 |
+| `storage_path` | string | 归档文件相对归档根目录的路径 |
+| `absolute_path` | string | 归档文件在服务所在主机上的绝对路径 |
+| `file_hash` | string | 归档文件的 SHA-256 哈希值 |
 | `extracted_at` | string 或 null | 解析完成时间，未提交解析结果时为 `null` |
 
 #### 输入示例
@@ -293,17 +293,17 @@
 
 ### 4.3 update_document
 
-补交或更新已归档文件的解析正文及元数据。仅修改指定字段，未提供的字段保持原值。更新操作不会修改原始文件。
+补交或更新归档文件的解析正文及元数据。仅修改指定字段，未提供的字段保持原值。更新操作不会修改归档文件本身。
 
 #### 输入参数
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `id` | string | 是 | 已归档的文件 ID，不存在或已删除时返回 `not_found` |
+| `id` | string | 是 | 归档文件 ID，不存在或已删除时返回 `not_found` |
 | `content` | string | 否 | 完整解析正文，须与 `content_format` 同时提供，省略时保留原解析结果 |
 | `content_format` | string | 否 | 解析正文格式，须与 `content` 同时提供，省略时保留原值 |
 | `extracted_at` | string | 否 | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间 |
-| `metadata` | object | 否 | 文件元数据，传入时整体替换，省略时保留原值 |
+| `metadata` | object | 否 | 归档文件元数据，传入时整体替换，省略时保留原值 |
 
 至少提供解析正文（`content` + `content_format`）或 `metadata` 之一，否则返回 `invalid_argument`。
 
@@ -311,9 +311,9 @@
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `id` | string | 文件 ID |
+| `id` | string | 归档文件 ID |
 | `filename` | string | 原始文件名 |
-| `file_hash` | string | 原始文件的 SHA-256 哈希值 |
+| `file_hash` | string | 归档文件的 SHA-256 哈希值 |
 | `extracted_at` | string 或 null | 解析完成时间，未提交过解析结果时为 `null` |
 
 #### 输入示例
@@ -447,7 +447,7 @@
 
 ### 4.6 manage_source_document
 
-建立、更新或解除一个来源与一份归档文件的关联，可记录关联说明。来源与文件可以独立存在，也可以多对多关联。
+建立、更新或解除一个来源与一份归档文件的关联，可记录关联说明。来源与归档文件可以独立存在，也可以多对多关联。
 
 #### 输入参数
 
@@ -456,10 +456,10 @@
 | `action` | string | 是 | `link` 建立或覆盖关联，`unlink` 解除关联 |
 | `source_id` | string | 是 | 来源 ID，不存在或已删除返回 `not_found` |
 | `document_id` | string | 是 | 归档文件 ID，不存在或已删除返回 `not_found` |
-| `note` | string | 否 | 仅 `link` 使用。填写文件关联说明 |
+| `note` | string | 否 | 仅 `link` 使用。填写归档文件的关联说明 |
 
-- 同一来源与同一份文件之间最多有一条关联。重复 `link` 会覆盖 `note`，省略时清空为 `null`。
-- `unlink` 仅解除指定关联，保留来源和文件，关联不存在时返回 `not_found`。此时不能传 `note`。
+- 同一来源与同一份归档文件之间最多有一条关联。重复 `link` 会覆盖 `note`，省略时清空为 `null`。
+- `unlink` 仅解除指定关联，保留来源和归档文件，关联不存在时返回 `not_found`。此时不能传 `note`。
 
 #### 返回参数
 
@@ -469,7 +469,7 @@
 | `source_id` | string | 来源 ID |
 | `document_id` | string | 归档文件 ID |
 
-#### 输入示例（关联文件）
+#### 输入示例（关联归档文件）
 
 ```json
 {
@@ -480,7 +480,7 @@
 }
 ```
 
-#### 返回示例（关联文件）
+#### 返回示例（关联归档文件）
 
 ```json
 {
@@ -492,7 +492,7 @@
 
 ### 4.7 delete
 
-将指定的知识、文件或来源移入回收站（软删除）。原始文件、历史版本、知识引用和来源与文件的关联均会保留，知识版本号不变。如需恢复，请调用 `restore`。
+将指定的知识、归档文件或来源移入回收站（软删除）。归档文件、历史版本、知识引用和来源与归档文件的关联均会保留，知识版本号不变。如需恢复，请调用 `restore`。
 
 #### 输入参数
 
@@ -530,7 +530,7 @@
 
 ### 4.8 restore
 
-将回收站中的指定数据恢复为有效状态，使其重新出现在常规查询、关键词检索和语义检索中。知识版本号保持不变，历史版本重新可见。知识引用和来源与文件的关联在两端均有效时重新可见。
+将回收站中的指定数据恢复为有效状态，使其重新出现在常规查询、关键词检索和语义检索中。知识版本号保持不变，历史版本重新可见。知识引用和来源与归档文件的关联在两端均有效时重新可见。
 
 #### 输入参数
 
@@ -608,7 +608,7 @@
 }
 ```
 
-v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来源信息、原始文件及二者之间的关联保持不变。
+v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来源信息、归档文件及二者之间的关联保持不变。
 
 版本回退时同步恢复历史快照中的引用关系，不改变来源的删除状态。若来源已被永久删除，则将对应的引用信息保存在当前知识的 `metadata.missing_references` 中，不影响其余内容的恢复。
 
@@ -620,14 +620,14 @@ v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来
 
 ### 5.1 search_semantic
 
-按自然语言含义检索有效知识和文件解析正文中的相关片段，适合已知问题或概念但难以确定原文措辞的场景。当前仅接收文本查询。按关键词查找原文请使用 `search_keyword`，按字面匹配、筛选字段或统计请使用 `query_sql`。模型不可用或索引未就绪时返回 `unavailable`。
+按自然语言含义检索有效知识和归档文件解析正文中的相关片段，适合已知问题或概念但难以确定原文措辞的场景。当前仅接收文本查询。按关键词查找原文请使用 `search_keyword`，按字面匹配、筛选字段或统计请使用 `query_sql`。模型不可用或索引未就绪时返回 `unavailable`。
 
 #### 输入参数
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `query` | string | 是 | 自然语言查询文本 |
-| `scope` | string | 否 | 检索范围：`knowledge` 仅查知识、`document` 仅查文件、`all` 同时查两者（默认） |
+| `scope` | string | 否 | 检索范围：`knowledge` 仅查知识、`document` 仅查归档文件、`all` 同时查两者（默认） |
 | `limit` | integer | 否 | 返回的最大片段数，须为正整数，默认 `5` |
 
 #### 返回参数
@@ -639,7 +639,7 @@ v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来
 | `hits` | array | 按相关性从高到低排列的片段，无匹配时为 `[]` |
 | `hits[].chunk_id` | string | 分块 ID |
 | `hits[].knowledge_id` | string | 仅命中知识时返回，与 `document_id` 二选一 |
-| `hits[].document_id` | string | 仅命中文件时返回，与 `knowledge_id` 二选一 |
+| `hits[].document_id` | string | 仅命中归档文件时返回，与 `knowledge_id` 二选一 |
 | `hits[].content` | string | 命中分块的正文 |
 | `hits[].location` | object | 分块在原文中的结构化位置（如页码、章节） |
 | `hits[].score` | number | 相关性分值，含义和数值方向由 `metric` 决定 |
@@ -674,14 +674,14 @@ v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来
 
 ### 5.2 search_keyword
 
-仅检索未删除的知识和文件。PGroonga 对知识正文和文件解析正文的分块进行分词，匹配查询中的关键词并计算相关性得分。多个关键词以空白分隔，同一片段须匹配全部关键词（AND）。结果按得分从高到低排列，不依赖向量服务。
+仅检索未删除的知识和归档文件。PGroonga 对知识正文和归档文件解析正文的分块进行分词，匹配查询中的关键词并计算相关性得分。多个关键词以空白分隔，同一片段须匹配全部关键词（AND）。结果按得分从高到低排列，不依赖向量服务。
 
 #### 输入参数
 
 | 参数 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `query` | string | 是 | 查询文本，用空格、换行等空白分隔关键词 |
-| `scope` | string | 否 | `knowledge` 仅查知识，`document` 仅查文件，默认 `all` 同时查询两者 |
+| `scope` | string | 否 | `knowledge` 仅查知识，`document` 仅查归档文件，默认 `all` 同时查询两者 |
 | `limit` | integer | 否 | 返回的最大片段数，须为正整数，默认 `5` |
 
 服务按首次出现的顺序保留关键词，去掉重复项和不含字母、汉字或数字的项。每个关键词按普通文本处理，词内分词由 PGroonga 完成，`OR` 等输入不会改变组合方式。没有有效关键词时返回 `invalid_argument`。全文索引尚未就绪或检索范围内仍有正文未分块时返回 `unavailable`。
@@ -694,7 +694,7 @@ v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来
 | `hits` | array | 按相关性从高到低排列的片段，无匹配时为 `[]` |
 | `hits[].chunk_id` | string | 分块 ID |
 | `hits[].knowledge_id` | string | 仅命中知识时返回，与 `document_id` 二选一 |
-| `hits[].document_id` | string | 仅命中文件时返回，与 `knowledge_id` 二选一 |
+| `hits[].document_id` | string | 仅命中归档文件时返回，与 `knowledge_id` 二选一 |
 | `hits[].content` | string | 命中分块的正文 |
 | `hits[].location` | object | 分块在原文中的位置 |
 | `hits[].score` | number | 关键词匹配得分，数值越大表示匹配程度越高 |
@@ -733,8 +733,8 @@ v3 的内容及知识引用与 v1 归档时一致，历史保留 v1 和 v2。来
 | 错误码 | 含义 | 建议处理 |
 | --- | --- | --- |
 | `invalid_argument` | 缺少必填字段、参数类型或取值不合法、参数组合冲突，或 SQL 语法有误 | 按参数说明和错误提示修正请求后重试 |
-| `not_found` | 指定的表或视图、知识、文件、来源、关联或历史快照不存在，或当前状态不允许操作（如目标已在回收站中） | 核对名称、ID、版本号及回收站状态后再操作 |
-| `forbidden` | 访问未公开的数据、执行禁止的操作、权限不足或导入的文件不是普通文件 | 检查操作权限和 `get_schema` 公开的范围，导入时使用服务进程可读取的普通文件 |
+| `not_found` | 指定的表或视图、知识、归档文件、来源、关联或历史快照不存在，或当前状态不允许操作（如目标已在回收站中） | 核对名称、ID、版本号及回收站状态后再操作 |
+| `forbidden` | 访问未公开的数据、执行禁止的操作、权限不足或原始文件不是普通文件 | 检查操作权限和 `get_schema` 公开的范围，导入时使用服务进程可读取的普通文件 |
 | `timeout` | 执行超时 | 缩小查询范围后重试，若为写入操作且结果不明，先通过 `query_sql` 确认状态再决定是否重试 |
 | `unavailable` | 外部依赖暂时不可用，或检索索引尚未就绪 | 稍后重试，或先通过 `query_sql` 读取已保存的正文 |
 | `internal_error` | 服务内部处理失败 | 稍后重试，若持续失败则检查服务运行状态 |

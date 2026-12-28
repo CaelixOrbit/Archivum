@@ -168,7 +168,7 @@ func (s *Service) index(ctx context.Context, force bool) error {
 			// 模型调用期间不占用数据库连接或行锁。
 			vectors, err := s.client.Embed(ctx, texts)
 			if errors.Is(err, embedding.ErrInputRejected) {
-				// 单篇被拒绝时继续后面的知识和文件，服务不可用时则终止本轮。
+				// 单篇被拒绝时继续后面的知识和归档文件，服务不可用时则终止本轮。
 				incomplete = errRejected
 				continue
 			}

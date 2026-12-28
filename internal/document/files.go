@@ -50,7 +50,7 @@ func fileError(err error) error {
 	return err
 }
 
-// writeCopy 在一次流式复制中计算文件大小和哈希，成功关闭后再登记。
+// writeCopy 在一次流式复制中计算归档文件的大小和哈希，成功关闭后再登记。
 func writeCopy(dst, src *os.File) (int64, string, error) {
 	hash := sha256.New()
 	size, err := io.Copy(io.MultiWriter(dst, hash), src)
@@ -66,7 +66,7 @@ func writeCopy(dst, src *os.File) (int64, string, error) {
 	return size, hex.EncodeToString(hash.Sum(nil)), err
 }
 
-// Windows 上需先解除副本的只读属性才能删除。
+// Windows 上需先解除归档文件的只读属性才能删除。
 func removeCopy(path string) error {
 	if err := os.Remove(path); !errors.Is(err, os.ErrPermission) {
 		return err

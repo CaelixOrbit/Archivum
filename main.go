@@ -22,7 +22,7 @@ import (
 )
 
 func main() {
-	reindex := flag.Bool("reindex", false, "重建当前模型的知识和文件向量，完成后退出")
+	reindex := flag.Bool("reindex", false, "用当前模型重建知识和归档文件的向量，完成后退出")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

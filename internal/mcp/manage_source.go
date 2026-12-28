@@ -20,11 +20,11 @@ func registerManageKnowledgeSource(server *mcp.Server, pool *pgxpool.Pool) {
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
-				"action": {"type": "string", "enum": ["link", "unlink"], "description": "link 建立或覆盖引用，unlink 解除引用"},
+				"action": {"type": "string", "enum": ["link", "unlink"], "description": "link 建立或覆盖关联，unlink 解除关联"},
 				"knowledge_id": {"type": "string", "format": "uuid", "description": "知识 ID，不存在或已删除返回 not_found"},
 				"source_id": {"type": "string", "format": "uuid", "description": "来源 ID，不存在或已删除返回 not_found"},
-				"locator": {"type": "string", "description": "仅 link 使用。原文位置标注（如页码、章节），重复 link 时未传会清空原值，多处位置请合并填写"},
-				"note": {"type": "string", "description": "仅 link 使用。引用说明，重复 link 时未传会清空原值"}
+				"locator": {"type": "string", "description": "仅 link 使用。记录页码、章节等原文位置，多处位置请合并填写"},
+				"note": {"type": "string", "description": "仅 link 使用。填写引用说明"}
 			},
 			"required": ["action", "knowledge_id", "source_id"],
 			"if": {"properties": {"action": {"const": "unlink"}}},
@@ -57,14 +57,14 @@ func registerManageKnowledgeSource(server *mcp.Server, pool *pgxpool.Pool) {
 func registerManageSourceDocument(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "manage_source_document",
-		Description: "建立、更新或解除一个来源与一份归档文件的关联，可记录关联说明。解除关联会保留来源和文件。",
+		Description: "建立、更新或解除一个来源与一份归档文件的关联，可记录关联说明。来源与归档文件可以独立存在，也可以多对多关联。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
 				"action": {"type": "string", "enum": ["link", "unlink"], "description": "link 建立或覆盖关联，unlink 解除关联"},
 				"source_id": {"type": "string", "format": "uuid", "description": "来源 ID，不存在或已删除返回 not_found"},
 				"document_id": {"type": "string", "format": "uuid", "description": "归档文件 ID，不存在或已删除返回 not_found"},
-				"note": {"type": "string", "description": "仅 link 使用。关联说明，重复 link 时未传会清空原值"}
+				"note": {"type": "string", "description": "仅 link 使用。填写归档文件的关联说明"}
 			},
 			"required": ["action", "source_id", "document_id"],
 			"if": {"properties": {"action": {"const": "unlink"}}},
@@ -90,7 +90,7 @@ func registerManageSourceDocument(server *mcp.Server, pool *pgxpool.Pool) {
 			Action: *fields["action"], SourceID: *fields["source_id"], DocumentID: *fields["document_id"],
 		}
 		result, err := source.ManageSourceDocument(ctx, pool, ref, fields["note"])
-		return sourceLinkResult(result, err, "文件"), nil
+		return sourceLinkResult(result, err, "归档文件"), nil
 	})
 }
 

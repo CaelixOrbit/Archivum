@@ -10,36 +10,36 @@ import (
 )
 
 type Relation struct {
-	Name        string `json:"name" jsonschema:"SQL 可用名称"`
-	Description string `json:"description" jsonschema:"数据用途"`
+	Name        string `json:"name" jsonschema:"SQL 中可使用的表名或视图名"`
+	Description string `json:"description" jsonschema:"该表或视图的数据用途"`
 }
 
 type Column struct {
 	Name        string   `json:"name" jsonschema:"字段名"`
 	Type        string   `json:"type" jsonschema:"数据库字段类型"`
 	Description string   `json:"description" jsonschema:"字段含义"`
-	Nullable    bool     `json:"nullable" jsonschema:"是否允许空值"`
+	Nullable    bool     `json:"nullable" jsonschema:"是否允许为 null"`
 	Enum        []string `json:"enum,omitempty" jsonschema:"仅枚举字段返回，列出可选值"`
 }
 
 type Link struct {
-	FromRelation string `json:"from_relation" jsonschema:"引用方名称"`
-	FromColumn   string `json:"from_column" jsonschema:"引用字段"`
-	ToRelation   string `json:"to_relation" jsonschema:"被引用方名称"`
-	ToColumn     string `json:"to_column" jsonschema:"被引用字段"`
+	FromRelation string `json:"from_relation" jsonschema:"引用方的表名或视图名"`
+	FromColumn   string `json:"from_column" jsonschema:"引用方字段名"`
+	ToRelation   string `json:"to_relation" jsonschema:"被引用方的表名或视图名"`
+	ToColumn     string `json:"to_column" jsonschema:"被引用方字段名"`
 }
 
 // 目录、字段和外键两端使用同一可见范围。仅在缺少表注释时使用预设说明。
 const visibleRelations = `
 	WITH allowed(sort_order, name, fallback) AS (
 		VALUES
-			(1, 'documents', '归档的原始文件信息及其解析正文'),
+			(1, 'documents', '归档文件信息及其解析正文'),
 			(2, 'knowledge', '可编辑的文本知识正文'),
 			(3, 'knowledge_versions', '文本知识的历史版本完整快照'),
 			(4, 'sources', '知识的来源'),
 			(5, 'knowledge_sources', '知识与来源的引用关系'),
 			(6, 'source_documents', '来源与归档文件的关联关系'),
-			(7, 'chunks', '知识和文件的检索分块')
+			(7, 'chunks', '知识和归档文件的检索分块')
 	), visible AS (
 		SELECT c.oid, a.sort_order, a.name,
 		       COALESCE(pg_catalog.obj_description(c.oid, 'pg_class'), a.fallback) AS description
@@ -52,7 +52,7 @@ const visibleRelations = `
 	)
 `
 
-// trash 是查询时生成的回收站摘要，仅在知识、文件和来源表都可读时公开。
+// trash 是查询时生成的回收站摘要，仅在知识、归档文件和来源表都可读时公开。
 const trashDescription = "回收站摘要，仅供查询"
 
 // Relations 按公开顺序列出可查询对象。指定名称时只查找该对象。

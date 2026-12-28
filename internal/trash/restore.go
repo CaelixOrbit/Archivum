@@ -21,7 +21,7 @@ var restoreSQL = map[string]string{
 		WHERE id = $1 AND deleted_at IS NOT NULL RETURNING id::text, deleted_at`,
 }
 
-// Restore 仅恢复回收站中的数据，不改动原件、版本、引用或分块。
+// Restore 仅恢复回收站中的数据，不改动归档文件、版本、引用或分块。
 func Restore(ctx context.Context, pool *pgxpool.Pool, target Target) (RestoreResult, error) {
 	query, ok := restoreSQL[target.Type]
 	if !ok {

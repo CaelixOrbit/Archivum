@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Update 只更新数据库中的解析结果和元数据，不访问原件。
+// Update 只更新数据库中的解析结果和元数据，不访问归档文件。
 func Update(ctx context.Context, pool *pgxpool.Pool, id string, in Fields) (Result, error) {
 	var result Result
 	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {

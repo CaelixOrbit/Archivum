@@ -17,11 +17,11 @@ import (
 func registerDelete(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "delete",
-		Description: "将指定的知识、文件或来源移入回收站（软删除）。原始文件、历史版本、知识引用和来源与文件的关联均会保留，知识版本号不变。如需恢复，请调用 restore。",
+		Description: "将指定的知识、归档文件或来源移入回收站（软删除）。归档文件、历史版本、知识引用和来源与归档文件的关联均会保留，知识版本号不变。如需恢复，请调用 restore。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {
-				"type": {"type": "string", "enum": ["knowledge", "document", "source"], "description": "数据类型，knowledge、document 或 source"},
+				"type": {"type": "string", "enum": ["knowledge", "document", "source"], "description": "数据类型：knowledge、document 或 source"},
 				"id": {"type": "string", "format": "uuid", "description": "待删除的 ID，不存在或已在回收站时返回 not_found"}
 			},
 			"required": ["type", "id"],

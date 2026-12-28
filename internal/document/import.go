@@ -1,4 +1,4 @@
-// Package document 归档原件及其解析正文。
+// Package document 管理归档文件及其解析正文。
 package document
 
 import (
@@ -16,15 +16,15 @@ import (
 )
 
 var (
-	ErrNotFound      = errors.New("导入文件不存在")
+	ErrNotFound      = errors.New("原始文件不存在")
 	ErrNotRegular    = errors.New("只能导入普通文件")
 	ErrPathTooLong   = errors.New("文件名或路径过长，请改用更短的文件名或缩短目录路径后重试")
-	ErrNameConflict  = errors.New("使用完整文件 ID 的归档名仍被占用，请改名后重试")
-	ErrCommitUnknown = errors.New("无法确认文件登记结果，已保留归档副本，请核对后再试")
-	ErrCleanup       = errors.New("文件登记失败，归档副本未能清理")
+	ErrNameConflict  = errors.New("使用完整归档文件 ID 后仍重名，请改名后重试")
+	ErrCommitUnknown = errors.New("无法确认登记结果，已保留归档文件，请核对后再试")
+	ErrCleanup       = errors.New("登记失败，未能清理归档文件")
 )
 
-// Fields 是归档和更新时可提交的解析结果及元数据。
+// Fields 是导入和更新时可提交的解析结果及元数据。
 type Fields struct {
 	Content       *string
 	ContentFormat *string
@@ -41,7 +41,7 @@ type Result struct {
 	ExtractedAt  *time.Time `json:"extracted_at"`
 }
 
-// Import 复制原件并登记文件信息，每次调用都分配独立副本。
+// Import 每次导入都将原始文件复制为独立的归档文件并登记相关信息。
 func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath string, in Fields) (result Result, err error) {
 	if tooLongForWindows(importPath) {
 		return Result{}, ErrPathTooLong
@@ -111,7 +111,7 @@ func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath str
 		return Result{}, err
 	}
 
-	// COMMIT 期间若连接中断，数据库可能已提交，不能误删已经登记的原件。
+	// COMMIT 期间若连接中断，数据库可能已提交，不能误删已经登记的归档文件。
 	err = tx.Commit(ctx)
 	if errors.Is(err, pgx.ErrTxCommitRollback) {
 		return Result{}, err
@@ -133,7 +133,7 @@ func createCopy(ctx context.Context, pool *pgxpool.Pool, root, name, id string) 
 		if tooLongForWindows(path) {
 			return nil, ErrPathTooLong
 		}
-		// 原件暂时缺失时也要保留已登记的路径，包括回收站中的文件。
+		// 归档文件暂时缺失时也要保留已登记的路径，包括回收站中的记录。
 		var used bool
 		err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM documents WHERE storage_path = $1)", filename).Scan(&used)
 		if err != nil {

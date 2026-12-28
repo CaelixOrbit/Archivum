@@ -15,7 +15,7 @@ import (
 func registerQuerySQL(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "query_sql",
-		Description: "执行单条只读 SQL 查询，用于筛选、排序、聚合统计、读取正文、查看历史版本或浏览回收站。表名、视图名和字段名须先通过 `get_schema` 获取；仅允许访问已公开对象和只读函数。",
+		Description: "执行单条只读 SQL 查询，用于筛选、排序、聚合统计、读取正文、查看历史版本或浏览回收站。表名、视图名和字段名须先通过 get_schema 获取，仅允许访问已公开对象和只读函数。",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 		InputSchema: json.RawMessage(`{
 			"type": "object",

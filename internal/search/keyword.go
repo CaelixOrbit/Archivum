@@ -85,11 +85,10 @@ func (s *Service) Keyword(ctx context.Context, query, scope string, limit int) (
 		SELECT c.id::text, c.knowledge_id::text, c.document_id::text,
 		       `+reviewColumns+`, c.content, c.location, c.score
 		FROM matched c
-		LEFT JOIN knowledge p ON p.id = c.knowledge_id AND p.deleted_at IS NULL
-		WHERE ($2::text IN ('all', 'knowledge') AND p.id IS NOT NULL)
-		   OR ($2 IN ('all', 'document') AND EXISTS (
-			SELECT 1 FROM documents d WHERE d.id = c.document_id AND d.deleted_at IS NULL
-		))
+		LEFT JOIN knowledge k ON k.id = c.knowledge_id AND k.deleted_at IS NULL
+		LEFT JOIN documents d ON d.id = c.document_id AND d.deleted_at IS NULL
+		WHERE ($2::text IN ('all', 'knowledge') AND k.id IS NOT NULL)
+		   OR ($2 IN ('all', 'document') AND d.id IS NOT NULL)
 		ORDER BY c.score DESC, c.id
 		LIMIT $3`, terms, scope, limit)
 	if err != nil {

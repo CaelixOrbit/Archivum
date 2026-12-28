@@ -29,6 +29,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string, index *sea
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, getSchema(pool))
 	registerQuerySQL(server, pool)
+	registerDocumentPath(server, pool, storageRoot)
 	registerSaveKnowledge(server, pool)
 	registerImportDocument(server, pool, storageRoot)
 	registerIndexDocument(server, pool, index)
@@ -39,7 +40,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string, index *sea
 	registerDelete(server, pool)
 	registerRestore(server, pool)
 	registerRollback(server, pool)
-	registerReviewKnowledge(server, pool)
+	registerReview(server, pool, storageRoot)
 	registerSearchSemantic(server, index)
 	registerSearchKeyword(server, index)
 	server.AddReceivingMiddleware(notifyIndex(index))

@@ -40,15 +40,16 @@ func searchHitsSchema(location, score string) string {
 			"knowledge_id": {"type": "string", "format": "uuid", "description": "仅命中知识时返回，与 document_id 二选一"},
 			"document_id": {"type": "string", "format": "uuid", "description": "仅命中文件时返回，与 knowledge_id 二选一"},
 			"version": {"type": "integer", "minimum": 1, "description": "仅命中知识时返回当前版本号"},
-			"review_status": {"type": "string", "enum": ["unreviewed", "reviewed", "modified"], "description": "仅命中知识时返回。unreviewed 未审阅、reviewed 已审阅、modified 修改后待复审"},
+			"file_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "仅命中文件时返回，最近登记的原件 SHA-256 哈希值"},
+			"review_status": {"type": "string", "enum": ["unreviewed", "reviewed", "modified"], "description": "unreviewed 未审阅、reviewed 已审阅、modified 修改后待复审"},
 			"content": {"type": "string", "description": "命中分块的正文"},
 			"location": {"type": "object", "description": %q},
 			"score": {"type": "number", "description": %q}
 		},
-		"required": ["chunk_id", "content", "location", "score"],
+		"required": ["chunk_id", "review_status", "content", "location", "score"],
 		"oneOf": [
-			{"required": ["knowledge_id", "version", "review_status"], "properties": {"document_id": false}},
-			{"required": ["document_id"], "properties": {"knowledge_id": false, "version": false, "review_status": false}}
+			{"required": ["knowledge_id", "version"], "properties": {"document_id": false, "file_hash": false}},
+			{"required": ["document_id", "file_hash"], "properties": {"knowledge_id": false, "version": false}}
 		],
 		"additionalProperties": false
 	}
@@ -75,7 +76,7 @@ func registerSearchSemantic(server *mcp.Server, index *search.Service) {
 			"properties": {
 				"model": {"type": "string", "description": "本次检索使用的 Embedding 模型名称"},
 				"metric": {"type": "string", "description": "相似度评分度量方式"},
-				"partial": {"type": "boolean", "const": true, "description": "仅当检索范围内有知识或文件因索引未就绪而被跳过时返回 true"},
+				"partial": {"type": "boolean", "const": true, "description": "仅当检索范围内有知识或文件因索引未就绪而被跳过时返回 true，全部就绪时省略"},
 				"hits": ` + searchHitsSchema("分块在原文中的结构化位置（如页码、章节）", "相关性分值，含义和数值方向由 metric 决定") + `
 			},
 			"required": ["model", "metric", "hits"],

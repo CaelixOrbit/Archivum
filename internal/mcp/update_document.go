@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"encoding/json"
-	"time"
 
 	"archivum/internal/document"
 
@@ -21,7 +20,6 @@ func registerUpdateDocument(server *mcp.Server, pool *pgxpool.Pool) {
 				"id": {"type": "string", "format": "uuid", "description": "文件 ID，不存在或已删除时返回 not_found"},
 				"content": {"type": "string", "description": "完整解析正文，须与 content_format 同时提供，省略时保留原解析结果"},
 				"content_format": {"type": "string", "description": "解析正文格式，须与 content 同时提供，省略时保留原值"},
-				"extracted_at": {"type": "string", "format": "date-time", "description": "解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间"},
 				"metadata": {"type": "object", "description": "文件元数据，传入时整体替换，省略时保留原值"}
 			},
 			"required": ["id"],
@@ -34,15 +32,14 @@ func registerUpdateDocument(server *mcp.Server, pool *pgxpool.Pool) {
 			"properties": {
 				"id": {"type": "string", "format": "uuid", "description": "文件 ID"},
 				"filename": {"type": "string", "description": "文件名，归档文件保留原始文件名"},
-				"file_hash": {"type": "string", "description": "登记的文件 SHA-256 哈希值"},
-				"extracted_at": {"type": ["string", "null"], "format": "date-time", "description": "解析完成时间，没有解析结果时为 null"}
+				"file_hash": {"type": "string", "description": "登记的文件 SHA-256 哈希值"}
 			},
-			"required": ["id", "filename", "file_hash", "extracted_at"],
+			"required": ["id", "filename", "file_hash"],
 			"additionalProperties": false
 		}`),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		var id string
-		fields, ok := parseDocumentFields(req.Params.Arguments, map[string]*string{"id": &id}, time.Now())
+		fields, ok := parseDocumentFields(req.Params.Arguments, map[string]*string{"id": &id})
 		if !ok || id == "" || (fields.Content == nil && fields.Metadata == nil) {
 			return toolError("invalid_argument", "请提供文件 ID，并至少提交元数据或成对的解析正文和格式"), nil
 		}

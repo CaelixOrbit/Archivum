@@ -247,23 +247,21 @@
 | 参数             | 类型   | 必填 | 说明                                                                                                                               |
 | ---------------- | ------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `import_path`    | string | 是   | 原始文件路径，须指向服务进程可读取的普通文件，不支持 HTTP 下载。原始文件不存在返回 `not_found`，无权限或非普通文件返回 `forbidden` |
-| `content`        | string | 否   | 完整解析正文，须与 `content_format` 同时提供。尚未解析时三个解析字段一并省略                                                       |
+| `content`        | string | 否   | 完整解析正文，须与 `content_format` 同时提供。尚未解析时两者一并省略                                                               |
 | `content_format` | string | 否   | 解析正文格式，须与 `content` 同时提供                                                                                              |
-| `extracted_at`   | string | 否   | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间                                                                       |
 | `metadata`       | object | 否   | 归档文件元数据，省略时默认 `{}`                                                                                                    |
 
 内容相同的原始文件可以分别导入。归档文件名采用 `原始文件名主干_UUID前8位.扩展名`，冲突时每次多取 4 位。文件名或路径过长时，服务会返回 `invalid_argument`，提示改名后重试。
 
 #### 返回参数
 
-| 字段            | 类型           | 说明                                                      |
-| --------------- | -------------- | --------------------------------------------------------- |
-| `id`            | string         | 新分配的归档文件 ID，用于后续查询、更新解析结果或关联来源 |
-| `filename`      | string         | 原始文件名                                                |
-| `storage_path`  | string         | 归档文件相对归档根目录的路径                              |
-| `absolute_path` | string         | 归档文件在服务所在主机上的绝对路径                        |
-| `file_hash`     | string         | 归档文件的 SHA-256 哈希值                                 |
-| `extracted_at`  | string 或 null | 解析完成时间，未提交解析结果时为 `null`                   |
+| 字段            | 类型   | 说明                                                      |
+| --------------- | ------ | --------------------------------------------------------- |
+| `id`            | string | 新分配的归档文件 ID，用于后续查询、更新解析结果或关联来源 |
+| `filename`      | string | 原始文件名                                                |
+| `storage_path`  | string | 归档文件相对归档根目录的路径                              |
+| `absolute_path` | string | 归档文件在服务所在主机上的绝对路径                        |
+| `file_hash`     | string | 归档文件的 SHA-256 哈希值                                 |
 
 #### 输入示例
 
@@ -279,8 +277,7 @@
   "filename": "数据交换格式.pdf",
   "storage_path": "数据交换格式_22222222.pdf",
   "absolute_path": "D:\\Archivum\\storage\\数据交换格式_22222222.pdf",
-  "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91",
-  "extracted_at": null
+  "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91"
 }
 ```
 
@@ -296,20 +293,18 @@
 | `path`           | string | 至少一项 | 服务进程可读取的普通文件路径。省略 `id` 时，按绝对路径登记或刷新外部文件                                                |
 | `content`        | string | 否       | 完整解析正文，须与 `content_format` 同时提供。省略时，哈希值未变则保留原解析结果，变化则清空                            |
 | `content_format` | string | 否       | 解析正文格式，须与 `content` 同时提供                                                                                   |
-| `extracted_at`   | string | 否       | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间                                                            |
 | `metadata`       | object | 否       | 外部文件元数据，新建时默认 `{}`，刷新时传入则整体替换，省略则保留原值                                                   |
 
 #### 返回参数
 
-| 字段           | 类型           | 说明                                  |
-| -------------- | -------------- | ------------------------------------- |
-| `id`           | string         | 外部文件 ID，刷新或更新路径时保持不变 |
-| `filename`     | string         | 外部文件名                            |
-| `storage_type` | string         | 存储类型，固定为 `external`           |
-| `storage_path` | string         | 外部文件在服务所在主机上的绝对路径    |
-| `file_size`    | integer        | 外部文件大小，单位为字节              |
-| `file_hash`    | string         | 外部文件的 SHA-256 哈希值             |
-| `extracted_at` | string 或 null | 解析完成时间，没有解析结果时为 `null` |
+| 字段           | 类型    | 说明                                  |
+| -------------- | ------- | ------------------------------------- |
+| `id`           | string  | 外部文件 ID，刷新或更新路径时保持不变 |
+| `filename`     | string  | 外部文件名                            |
+| `storage_type` | string  | 存储类型，固定为 `external`           |
+| `storage_path` | string  | 外部文件在服务所在主机上的绝对路径    |
+| `file_size`    | integer | 外部文件大小，单位为字节              |
+| `file_hash`    | string  | 外部文件的 SHA-256 哈希值             |
 
 #### 输入示例（按路径登记）
 
@@ -326,8 +321,7 @@
   "storage_type": "external",
   "storage_path": "D:\\Research\\数据交换格式.pdf",
   "file_size": 48261,
-  "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91",
-  "extracted_at": null
+  "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91"
 }
 ```
 
@@ -357,19 +351,17 @@
 | `id`             | string | 是   | 文件 ID，不存在或已删除时返回 `not_found`                          |
 | `content`        | string | 否   | 完整解析正文，须与 `content_format` 同时提供，省略时保留原解析结果 |
 | `content_format` | string | 否   | 解析正文格式，须与 `content` 同时提供，省略时保留原值              |
-| `extracted_at`   | string | 否   | 解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间       |
 | `metadata`       | object | 否   | 文件元数据，传入时整体替换，省略时保留原值                         |
 
 至少提供解析正文（`content` + `content_format`）或 `metadata` 之一，否则返回 `invalid_argument`。
 
 #### 返回参数
 
-| 字段           | 类型           | 说明                                  |
-| -------------- | -------------- | ------------------------------------- |
-| `id`           | string         | 文件 ID                               |
-| `filename`     | string         | 文件名，归档文件保留原始文件名        |
-| `file_hash`    | string         | 登记的文件 SHA-256 哈希值             |
-| `extracted_at` | string 或 null | 解析完成时间，没有解析结果时为 `null` |
+| 字段        | 类型   | 说明                           |
+| ----------- | ------ | ------------------------------ |
+| `id`        | string | 文件 ID                        |
+| `filename`  | string | 文件名，归档文件保留原始文件名 |
+| `file_hash` | string | 登记的文件 SHA-256 哈希值      |
 
 #### 输入示例
 
@@ -377,8 +369,7 @@
 {
   "id": "22222222-2222-4222-8222-222222222222",
   "content": "JSON 支持嵌套结构，可以用数组组织多条记录。",
-  "content_format": "txt",
-  "extracted_at": "2026-12-26T10:03:00+08:00"
+  "content_format": "txt"
 }
 ```
 
@@ -388,8 +379,7 @@
 {
   "id": "22222222-2222-4222-8222-222222222222",
   "filename": "数据交换格式.pdf",
-  "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91",
-  "extracted_at": "2026-12-26T10:03:00+08:00"
+  "file_hash": "18e4a1772ad9c55e7d38ad4e351a8b274c24d5e623cb76b18fcd26f23ef0aa91"
 }
 ```
 

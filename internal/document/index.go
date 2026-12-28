@@ -4,21 +4,19 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type IndexResult struct {
-	ID           string     `json:"id"`
-	Filename     string     `json:"filename"`
-	StorageType  string     `json:"storage_type"`
-	StoragePath  string     `json:"storage_path"`
-	FileSize     int64      `json:"file_size"`
-	FileHash     string     `json:"file_hash"`
-	ExtractedAt  *time.Time `json:"extracted_at"`
-	IndexChanged bool       `json:"-"`
+	ID           string `json:"id"`
+	Filename     string `json:"filename"`
+	StorageType  string `json:"storage_type"`
+	StoragePath  string `json:"storage_path"`
+	FileSize     int64  `json:"file_size"`
+	FileHash     string `json:"file_hash"`
+	IndexChanged bool   `json:"-"`
 }
 
 // Index 只读外部文件。按路径登记或刷新，指定 ID 时可更换路径。
@@ -56,7 +54,7 @@ func Index(ctx context.Context, pool *pgxpool.Pool, id, path string, in Fields) 
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		// 文件信息与解析结果在同一事务中更新，读盘期间不占用连接或行锁。
 		const returning = `
-			RETURNING id::text, extracted_at, OLD.file_hash IS NOT NULL AND OLD.file_hash <> NEW.file_hash`
+			RETURNING id::text, OLD.file_hash IS NOT NULL AND OLD.file_hash <> NEW.file_hash`
 		var row pgx.Row
 		if id == "" {
 			row = tx.QueryRow(ctx, `
@@ -75,17 +73,16 @@ func Index(ctx context.Context, pool *pgxpool.Pool, id, path string, in Fields) 
 				result.Filename, fileType(result.Filename), path, size, hash, id, previousPath)
 		}
 		var hashChanged bool
-		if err := row.Scan(&result.ID, &result.ExtractedAt, &hashChanged); err != nil {
+		if err := row.Scan(&result.ID, &hashChanged); err != nil {
 			return err
 		}
 		if !hashChanged && in.Content == nil && in.Metadata == nil {
 			return nil
 		}
-		updated, changed, err := updateFields(ctx, tx, result.ID, in, hashChanged && in.Content == nil)
+		_, changed, err := updateFields(ctx, tx, result.ID, in, hashChanged && in.Content == nil)
 		if err != nil {
 			return err
 		}
-		result.ExtractedAt = updated.ExtractedAt
 		result.IndexChanged = changed && in.Content != nil && strings.TrimSpace(*in.Content) != ""
 		return nil
 	})

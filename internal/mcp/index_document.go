@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"time"
 
 	"archivum/internal/document"
 	"archivum/internal/search"
@@ -25,11 +24,10 @@ func registerIndexDocument(server *mcp.Server, pool *pgxpool.Pool, index *search
 				"path": {"type": "string", "description": "服务进程可读取的普通文件路径。省略 id 时，按绝对路径登记或刷新外部文件"},
 				"content": {"type": "string", "description": "完整解析正文，须与 content_format 同时提供。省略时，哈希值未变则保留原解析结果，变化则清空"},
 				"content_format": {"type": "string", "description": "解析正文格式，须与 content 同时提供"},
-				"extracted_at": {"type": "string", "format": "date-time", "description": "解析完成时间，仅在提交解析正文时生效，省略时取服务端接收时间"},
 				"metadata": {"type": "object", "description": "外部文件元数据，新建时默认 {}，刷新时传入则整体替换，省略则保留原值"}
 			},
 			"anyOf": [{"required": ["id"]}, {"required": ["path"]}],
-			"dependentRequired": {"content": ["content_format"], "content_format": ["content"], "extracted_at": ["content"]},
+			"dependentRequired": {"content": ["content_format"], "content_format": ["content"]},
 			"additionalProperties": false
 		}`),
 		OutputSchema: json.RawMessage(`{
@@ -40,17 +38,16 @@ func registerIndexDocument(server *mcp.Server, pool *pgxpool.Pool, index *search
 				"storage_type": {"type": "string", "const": "external", "description": "存储类型，固定为 external"},
 				"storage_path": {"type": "string", "description": "外部文件在服务所在主机上的绝对路径"},
 				"file_size": {"type": "integer", "description": "外部文件大小，单位为字节"},
-				"file_hash": {"type": "string", "description": "外部文件的 SHA-256 哈希值"},
-				"extracted_at": {"type": ["string", "null"], "format": "date-time", "description": "解析完成时间，没有解析结果时为 null"}
+				"file_hash": {"type": "string", "description": "外部文件的 SHA-256 哈希值"}
 			},
-			"required": ["id", "filename", "storage_type", "storage_path", "file_size", "file_hash", "extracted_at"],
+			"required": ["id", "filename", "storage_type", "storage_path", "file_size", "file_hash"],
 			"additionalProperties": false
 		}`),
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		var id, path string
-		fields, ok := parseDocumentFields(req.Params.Arguments, map[string]*string{"id": &id, "path": &path}, time.Now())
-		if !ok || (id == "" && path == "") || (fields.Content == nil && fields.ExtractedAt != nil) {
-			return toolError("invalid_argument", "请至少提供 id 或 path。解析正文和格式须一起提交，未提交正文时请省略解析时间"), nil
+		fields, ok := parseDocumentFields(req.Params.Arguments, map[string]*string{"id": &id, "path": &path})
+		if !ok || (id == "" && path == "") {
+			return toolError("invalid_argument", "请至少提供 id 或 path。解析正文和格式须一起提交"), nil
 		}
 		result, err := document.Index(ctx, pool, id, path, fields)
 		if err != nil {

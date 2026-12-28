@@ -28,21 +28,19 @@ func updateFields(ctx context.Context, tx pgx.Tx, id string, in Fields, clearCon
 		err := tx.QueryRow(ctx, `
 			UPDATE documents SET metadata = $2
 			WHERE id = $1 AND deleted_at IS NULL
-			RETURNING id::text, filename, file_hash, extracted_at`, id, in.Metadata).
-			Scan(&result.ID, &result.Filename, &result.FileHash, &result.ExtractedAt)
+			RETURNING id::text, filename, file_hash`, id, in.Metadata).
+			Scan(&result.ID, &result.Filename, &result.FileHash)
 		return result, false, err
 	}
 
 	var changed bool
 	err := tx.QueryRow(ctx, `
 		UPDATE documents
-		SET content = $2, content_format = $3, extracted_at = $4,
-		    metadata = COALESCE($5, metadata)
+		SET content = $2, content_format = $3, metadata = COALESCE($4, metadata)
 		WHERE id = $1 AND deleted_at IS NULL
-		RETURNING id::text, filename, file_hash, extracted_at,
-		          OLD.content IS DISTINCT FROM NEW.content`,
-		id, in.Content, in.ContentFormat, in.ExtractedAt, in.Metadata).
-		Scan(&result.ID, &result.Filename, &result.FileHash, &result.ExtractedAt, &changed)
+		RETURNING id::text, filename, file_hash, OLD.content IS DISTINCT FROM NEW.content`,
+		id, in.Content, in.ContentFormat, in.Metadata).
+		Scan(&result.ID, &result.Filename, &result.FileHash, &changed)
 	if err == nil && (changed || clearContent) {
 		_, err = tx.Exec(ctx, "DELETE FROM chunks WHERE document_id = $1", id)
 	}

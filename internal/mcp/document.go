@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"strings"
-	"time"
 
 	"archivum/internal/document"
 
@@ -15,15 +14,15 @@ import (
 )
 
 // 各工具指定可用的定位字段，共用解析正文和元数据的处理逻辑。
-func parseDocumentFields(args json.RawMessage, targets map[string]*string, received time.Time) (document.Fields, bool) {
+func parseDocumentFields(args json.RawMessage, targets map[string]*string) (document.Fields, bool) {
 	var fields map[string]json.RawMessage
 	var in document.Fields
 	if err := json.Unmarshal(args, &fields); err != nil {
 		return in, false
 	}
-	text := map[string]any{
+	text := map[string]**string{
 		"content":        &in.Content,
-		"content_format": &in.ContentFormat, "extracted_at": &in.ExtractedAt,
+		"content_format": &in.ContentFormat,
 	}
 	for name, raw := range fields {
 		if target := targets[name]; target != nil {
@@ -46,9 +45,6 @@ func parseDocumentFields(args json.RawMessage, targets map[string]*string, recei
 	}
 	if (in.Content == nil) != (in.ContentFormat == nil) {
 		return in, false
-	}
-	if in.Content != nil && in.ExtractedAt == nil {
-		in.ExtractedAt = &received
 	}
 	return in, true
 }

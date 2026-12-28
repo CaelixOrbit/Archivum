@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,17 +27,15 @@ var (
 type Fields struct {
 	Content       *string
 	ContentFormat *string
-	ExtractedAt   *time.Time
 	Metadata      json.RawMessage
 }
 
 type Result struct {
-	ID           string     `json:"id"`
-	Filename     string     `json:"filename"`
-	StoragePath  string     `json:"storage_path,omitempty"`
-	AbsolutePath string     `json:"absolute_path,omitempty"`
-	FileHash     string     `json:"file_hash"`
-	ExtractedAt  *time.Time `json:"extracted_at"`
+	ID           string `json:"id"`
+	Filename     string `json:"filename"`
+	StoragePath  string `json:"storage_path,omitempty"`
+	AbsolutePath string `json:"absolute_path,omitempty"`
+	FileHash     string `json:"file_hash"`
 }
 
 // Import 每次导入都将原始文件复制为独立的归档文件并登记相关信息。
@@ -91,12 +88,12 @@ func Import(ctx context.Context, pool *pgxpool.Pool, storageRoot, importPath str
 	defer tx.Rollback(ctx)
 	err = tx.QueryRow(ctx, `
 		INSERT INTO documents (id, filename, file_type, storage_path, file_size, file_hash,
-		                       content, content_format, extracted_at, metadata)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10, '{}'::jsonb))
-		RETURNING filename, file_hash, extracted_at`,
+		                       content, content_format, metadata)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, '{}'::jsonb))
+		RETURNING filename, file_hash`,
 		result.ID, name, fileType(name), result.StoragePath, size, hash,
-		in.Content, in.ContentFormat, in.ExtractedAt, in.Metadata).
-		Scan(&result.Filename, &result.FileHash, &result.ExtractedAt)
+		in.Content, in.ContentFormat, in.Metadata).
+		Scan(&result.Filename, &result.FileHash)
 	if err != nil {
 		return Result{}, err
 	}

@@ -27,23 +27,7 @@ func registerSearchKeyword(server *mcp.Server, index *search.Service) {
 			"type": "object",
 			"properties": {
 				"terms": {"type": "array", "items": {"type": "string"}, "description": "实际参与匹配的关键词列表，每项为字符串，保留原始写法"},
-				"hits": {
-					"type": "array", "description": "按相关性从高到低排列的片段，无匹配时为 []",
-					"items": {
-						"type": "object",
-						"properties": {
-							"chunk_id": {"type": "string", "format": "uuid", "description": "分块 ID"},
-							"knowledge_id": {"type": "string", "format": "uuid", "description": "仅命中知识时返回，与 document_id 二选一"},
-							"document_id": {"type": "string", "format": "uuid", "description": "仅命中文件时返回，与 knowledge_id 二选一"},
-							"content": {"type": "string", "description": "命中分块的正文"},
-							"location": {"type": "object", "description": "分块在原文中的位置"},
-							"score": {"type": "number", "description": "关键词匹配得分，数值越大表示匹配程度越高"}
-						},
-						"required": ["chunk_id", "content", "location", "score"],
-						"oneOf": [{"required": ["knowledge_id"]}, {"required": ["document_id"]}],
-						"additionalProperties": false
-					}
-				}
+				"hits": ` + searchHitsSchema("分块在原文中的位置", "关键词匹配得分，数值越大表示匹配程度越高") + `
 			},
 			"required": ["terms", "hits"],
 			"additionalProperties": false

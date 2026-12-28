@@ -39,6 +39,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, storageRoot string, index *sea
 	registerDelete(server, pool)
 	registerRestore(server, pool)
 	registerRollback(server, pool)
+	registerReviewKnowledge(server, pool)
 	registerSearchSemantic(server, index)
 	registerSearchKeyword(server, index)
 	server.AddReceivingMiddleware(notifyIndex(index))

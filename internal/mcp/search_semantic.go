@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 
 	"archivum/internal/search"
@@ -29,6 +30,31 @@ func notifyIndex(index *search.Service) mcp.Middleware {
 	}
 }
 
+func searchHitsSchema(location, score string) string {
+	return fmt.Sprintf(`{
+	"type": "array", "description": "按相关性从高到低排列的片段，无匹配时为 []",
+	"items": {
+		"type": "object",
+		"properties": {
+			"chunk_id": {"type": "string", "format": "uuid", "description": "分块 ID"},
+			"knowledge_id": {"type": "string", "format": "uuid", "description": "仅命中知识时返回，与 document_id 二选一"},
+			"document_id": {"type": "string", "format": "uuid", "description": "仅命中文件时返回，与 knowledge_id 二选一"},
+			"version": {"type": "integer", "minimum": 1, "description": "仅命中知识时返回当前版本号"},
+			"review_status": {"type": "string", "enum": ["unreviewed", "reviewed", "modified"], "description": "仅命中知识时返回。unreviewed 未审阅、reviewed 已审阅、modified 修改后待复审"},
+			"content": {"type": "string", "description": "命中分块的正文"},
+			"location": {"type": "object", "description": %q},
+			"score": {"type": "number", "description": %q}
+		},
+		"required": ["chunk_id", "content", "location", "score"],
+		"oneOf": [
+			{"required": ["knowledge_id", "version", "review_status"], "properties": {"document_id": false}},
+			{"required": ["document_id"], "properties": {"knowledge_id": false, "version": false, "review_status": false}}
+		],
+		"additionalProperties": false
+	}
+}`, location, score)
+}
+
 func registerSearchSemantic(server *mcp.Server, index *search.Service) {
 	server.AddTool(&mcp.Tool{
 		Name:        "search_semantic",
@@ -49,23 +75,7 @@ func registerSearchSemantic(server *mcp.Server, index *search.Service) {
 			"properties": {
 				"model": {"type": "string", "description": "本次检索使用的 Embedding 模型名称"},
 				"metric": {"type": "string", "description": "相似度评分度量方式"},
-				"hits": {
-					"type": "array", "description": "按相关性从高到低排列的片段，无匹配时为 []",
-					"items": {
-						"type": "object",
-						"properties": {
-							"chunk_id": {"type": "string", "format": "uuid", "description": "分块 ID"},
-							"knowledge_id": {"type": "string", "format": "uuid", "description": "仅命中知识时返回，与 document_id 二选一"},
-							"document_id": {"type": "string", "format": "uuid", "description": "仅命中文件时返回，与 knowledge_id 二选一"},
-							"content": {"type": "string", "description": "命中分块的正文"},
-							"location": {"type": "object", "description": "分块在原文中的结构化位置（如页码、章节）"},
-							"score": {"type": "number", "description": "相关性分值，含义和数值方向由 metric 决定"}
-						},
-						"required": ["chunk_id", "content", "location", "score"],
-						"oneOf": [{"required": ["knowledge_id"]}, {"required": ["document_id"]}],
-						"additionalProperties": false
-					}
-				}
+				"hits": ` + searchHitsSchema("分块在原文中的结构化位置（如页码、章节）", "相关性分值，含义和数值方向由 metric 决定") + `
 			},
 			"required": ["model", "metric", "hits"],
 			"additionalProperties": false

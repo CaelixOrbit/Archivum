@@ -17,7 +17,7 @@ import (
 func registerSaveKnowledge(server *mcp.Server, pool *pgxpool.Pool) {
 	server.AddTool(&mcp.Tool{
 		Name:        "save_knowledge",
-		Description: "新建或修改文本知识。不提供知识 ID 时创建新知识，提供知识 ID 时仅更新指定字段，未提供的字段保持原值。修改时自动保存完整历史快照并递增版本号。",
+		Description: "新建或修改文本知识。不提供知识 ID 时创建新知识，提供知识 ID 时仅更新指定字段，未提供的字段保持原值。修改时自动保存完整历史快照并递增版本号。新建知识默认未审阅，更新后保留最近一次审阅信息。只有 review_knowledge 可以确认当前版本。",
 		InputSchema: json.RawMessage(`{
 			"type": "object",
 			"properties": {

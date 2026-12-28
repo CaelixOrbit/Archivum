@@ -82,11 +82,12 @@ func (s *Service) Keyword(ctx context.Context, query, scope string, limit int) (
 				FROM unnest($1::text[]) WITH ORDINALITY AS q(term, seq)
 			)
 		)
-		SELECT c.id::text, c.knowledge_id::text, c.document_id::text, c.content, c.location, c.score
+		SELECT c.id::text, c.knowledge_id::text, c.document_id::text,
+		       `+reviewColumns+`, c.content, c.location, c.score
 		FROM matched c
-		WHERE ($2::text IN ('all', 'knowledge') AND EXISTS (
-			SELECT 1 FROM knowledge k WHERE k.id = c.knowledge_id AND k.deleted_at IS NULL
-		)) OR ($2 IN ('all', 'document') AND EXISTS (
+		LEFT JOIN knowledge p ON p.id = c.knowledge_id AND p.deleted_at IS NULL
+		WHERE ($2::text IN ('all', 'knowledge') AND p.id IS NOT NULL)
+		   OR ($2 IN ('all', 'document') AND EXISTS (
 			SELECT 1 FROM documents d WHERE d.id = c.document_id AND d.deleted_at IS NULL
 		))
 		ORDER BY c.score DESC, c.id

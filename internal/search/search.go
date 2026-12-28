@@ -15,21 +15,33 @@ type Result struct {
 }
 
 type Hit struct {
-	ChunkID     string          `json:"chunk_id"`
-	KnowledgeID *string         `json:"knowledge_id,omitempty"`
-	DocumentID  *string         `json:"document_id,omitempty"`
-	Content     string          `json:"content"`
-	Location    json.RawMessage `json:"location"`
-	Score       float64         `json:"score"`
+	ChunkID      string          `json:"chunk_id"`
+	KnowledgeID  *string         `json:"knowledge_id,omitempty"`
+	DocumentID   *string         `json:"document_id,omitempty"`
+	Version      *int            `json:"version,omitempty"`
+	ReviewStatus *string         `json:"review_status,omitempty"`
+	Content      string          `json:"content"`
+	Location     json.RawMessage `json:"location"`
+	Score        float64         `json:"score"`
 }
+
+// p 为分块所属知识。文件没有对应知识，两个字段均返回 NULL。
+const reviewColumns = `p.version, CASE
+	WHEN p.id IS NULL THEN NULL
+	WHEN p.reviewed_version IS NULL THEN 'unreviewed'
+	WHEN p.reviewed_version = p.version THEN 'reviewed'
+	ELSE 'modified'
+END AS review_status`
 
 func candidates(scope string) string {
 	var parts []string
 	if scope == "all" || scope == "knowledge" {
-		parts = append(parts, `SELECT c.* FROM knowledge p LEFT JOIN chunks c ON c.knowledge_id = p.id WHERE `+activeText)
+		parts = append(parts, `SELECT c.*, `+reviewColumns+`
+			FROM knowledge p LEFT JOIN chunks c ON c.knowledge_id = p.id WHERE `+activeText)
 	}
 	if scope == "all" || scope == "document" {
-		parts = append(parts, `SELECT c.* FROM documents p LEFT JOIN chunks c ON c.document_id = p.id WHERE `+activeText)
+		parts = append(parts, `SELECT c.*, NULL::integer AS version, NULL::text AS review_status
+			FROM documents p LEFT JOIN chunks c ON c.document_id = p.id WHERE `+activeText)
 	}
 	return strings.Join(parts, " UNION ALL ")
 }
@@ -64,7 +76,8 @@ func (s *Service) Search(ctx context.Context, query, scope string, limit int) (R
 	// 缺分块或向量时距离为 NULL。排在最前面可避免 LIMIT 隐藏尚未索引的正文。
 	rows, err := s.pool.Query(ctx, `
 		SELECT 1 - (e.embedding <=> $1::text::vector) AS score,
-		       c.id::text, c.knowledge_id::text, c.document_id::text, c.content, c.location
+		       c.id::text, c.knowledge_id::text, c.document_id::text,
+		       c.version, c.review_status, c.content, c.location
 		FROM (`+from+`) c
 		LEFT JOIN `+table+` e ON e.chunk_id = c.id
 		ORDER BY score DESC NULLS FIRST, c.id
@@ -79,7 +92,8 @@ func (s *Service) Search(ctx context.Context, query, scope string, limit int) (R
 			return Result{}, ErrUnavailable
 		}
 		var hit Hit
-		if err := rows.Scan(&hit.Score, &hit.ChunkID, &hit.KnowledgeID, &hit.DocumentID, &hit.Content, &hit.Location); err != nil {
+		if err := rows.Scan(&hit.Score, &hit.ChunkID, &hit.KnowledgeID, &hit.DocumentID,
+			&hit.Version, &hit.ReviewStatus, &hit.Content, &hit.Location); err != nil {
 			return Result{}, errors.New("无法读取检索结果")
 		}
 		if math.IsNaN(hit.Score) || math.IsInf(hit.Score, 0) {
